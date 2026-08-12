@@ -8,10 +8,17 @@ version = "0.1.0"
 description = "Grammar-aware semantic compression unit for language-model prompts"
 readme = "README.md"
 requires-python = ">=3.9"
-dependencies = ["spacy>=3.7"]
+dependencies = [
+    "spacy>=3.7",
+    # spaCy models are not published to PyPI; install from the official wheel.
+    "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
+]
 
 [project.scripts]
 prompt-compressor = "baseline.cli:main"
+
+[tool.uv]
+package = true
 
 [tool.setuptools]
 packages = ["baseline"]
