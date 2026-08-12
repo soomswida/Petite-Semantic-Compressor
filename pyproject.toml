@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prompt-compressor"
+version = "0.1.0"
+description = "Grammar-aware semantic compression unit for language-model prompts"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["spacy>=3.7"]
+
+[project.scripts]
+prompt-compressor = "baseline.cli:main"
+
+[tool.setuptools]
+packages = ["baseline"]
+
+[tool.setuptools.package-dir]
+baseline = "."

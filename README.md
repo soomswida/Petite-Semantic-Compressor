@@ -117,32 +117,35 @@ The project runs on a conda environment named **`nlp`** (per
 # 1. Create the conda env (Python 3.x, e.g. 3.11)
 conda create -n nlp python=3.11 -y
 
-# 2. Activate it and install the Python dependencies (see requirements.txt)
+# 2. Activate it and install everything (the package + deps, see requirements.txt)
 conda activate nlp
-pip install -r requirements.txt
+cd baseline
+pip install -r requirements.txt          # installs prompt-compressor (editable) + spacy
 
 # 3. Download the spaCy English model used by the pipeline
 python -m spacy download en_core_web_sm
 
 # 4. Verify it all works
-python -c "import spacy, en_core_web_sm; print(spacy.__version__)"
+python -m baseline compress "first test"  # → 1st test
 ```
 
-If the env already exists, just activate it (steps 2–4).
+If the env already exists, just activate it and re-run steps 2–4. The editable
+install in step 2 makes the `baseline` package importable **from any directory**
+— no `PYTHONPATH` fiddling, no need to run from the parent folder.
 
 ### Running the commands
 
-The `baseline` package must be importable, so commands are launched from the
-parent directory `internship_prompt_compressor/` — either after `conda activate
-nlp`, or via `conda run -n nlp` without activating:
-
-### From the parent directory (recommended)
+Once installed, commands work from **anywhere**, including `/baseline` itself.
+Use either `conda activate nlp` or prefix with `conda run -n nlp`:
 
 ```bash
-cd internship_prompt_compressor
+cd baseline
 
 # Compress inline text
 conda run -n nlp python -m baseline compress "Alice bought two apples and three pears from Costco, because she needed them for the recipe."
+
+# Same, via the installed console script
+conda run -n nlp prompt-compressor compress "Alice bought two apples and three pears from Costco, because she needed them for the recipe."
 
 # With a statistics report
 conda run -n nlp python -m baseline compress "text..." --report
@@ -157,23 +160,13 @@ echo "some prompt text" | conda run -n nlp python -m baseline compress -
 conda run -n nlp python -m baseline decompress "A bought 2 apples & 3 pears from B, ∵ she needed them for the recipe."
 ```
 
-### From inside `/baseline` itself
-
-Plain `python -m baseline` will **not** work from here (the parent directory
-holds the package). Point `PYTHONPATH` at the parent:
-
-```bash
-cd internship_prompt_compressor/baseline
-
-conda run -n nlp env PYTHONPATH=.. python -m baseline compress "first test"        # → 1st test
-conda run -n nlp env PYTHONPATH=.. python -m baseline compress file.txt --file --report
-conda run -n nlp env PYTHONPATH=.. python -m baseline decompress "..."
-```
+Or, after `conda activate nlp`, drop the `conda run -n nlp` prefix entirely.
 
 ### Command reference
 
 ```
 python -m baseline {compress,decompress} [INPUT] [options]
+prompt-compressor {compress,decompress} [INPUT] [options]   # console-script alias
 ```
 
 | argument                        | meaning                                                        |
@@ -209,5 +202,6 @@ python -m baseline {compress,decompress} [INPUT] [options]
 | `encoding.py`  | pseudo-Huffman symbol generator                              |
 | `cli.py`       | argparse front-end (`compress` / `decompress` subcommands)  |
 | `__main__.py`  | makes `python -m baseline` work                              |
-| `requirements.txt` | pip dependencies (`spacy>=3.7`)                          |
+| `requirements.txt` | pip install (`-e .` + `spacy>=3.7`)                     |
+| `pyproject.toml`| package metadata + `prompt-compressor` console script        |
 | `README.md`    | this manual                                                |

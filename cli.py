@@ -9,18 +9,15 @@ from .compressor import Compressor
 
 
 def _compressor_from_args(args) -> Compressor:
-    predesignated = (
-        [w.strip() for w in args.predesignated.split(",") if w.strip()]
-        if args.predesignated
-        else ()
-    )
+    raw = getattr(args, "predesignated", "") or ""
+    predesignated = [w.strip() for w in raw.split(",") if w.strip()]
     return Compressor(
         predesignated_nouns=predesignated,
-        prune_adjectives=not args.no_prune,
-        prune_adverbs=not args.no_prune,
-        keep_negation_adverbs=not args.drop_negation_adverbs,
-        keep_determiners=not args.drop_determiners,
-        encode_logical=not args.no_logical,
+        prune_adjectives=not getattr(args, "no_prune", False),
+        prune_adverbs=not getattr(args, "no_prune", False),
+        keep_negation_adverbs=not getattr(args, "drop_negation_adverbs", False),
+        keep_determiners=not getattr(args, "drop_determiners", False),
+        encode_logical=not getattr(args, "no_logical", False),
     )
 
 

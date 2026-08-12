@@ -1,4 +1,10 @@
-# Prompt Compressor -- baseline runtime dependencies
-# Install:  pip install -r requirements.txt
-# Then:     python -m spacy download en_core_web_sm
+# Prompt Compressor -- install the package (editable) plus runtime deps.
+# Run this file from this directory (baseline/) so that the `-e .` line
+# resolves to the project root:
+#
+#     conda activate nlp
+#     pip install -r requirements.txt
+#     python -m spacy download en_core_web_sm
+
+-e .
 spacy>=3.7
