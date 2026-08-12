@@ -108,9 +108,33 @@ preserved.)
 
 ## 2. CLI usage
 
-The code runs on the conda env **`nlp`** (spaCy 3.8, per `specification.md`).
+### Setting up the environment
+
+The project runs on a conda environment named **`nlp`** (per
+`specification.md`). To create it from scratch:
+
+```bash
+# 1. Create the conda env (Python 3.x, e.g. 3.11)
+conda create -n nlp python=3.11 -y
+
+# 2. Activate it and install the Python dependencies (see requirements.txt)
+conda activate nlp
+pip install -r requirements.txt
+
+# 3. Download the spaCy English model used by the pipeline
+python -m spacy download en_core_web_sm
+
+# 4. Verify it all works
+python -c "import spacy, en_core_web_sm; print(spacy.__version__)"
+```
+
+If the env already exists, just activate it (steps 2–4).
+
+### Running the commands
+
 The `baseline` package must be importable, so commands are launched from the
-parent directory `internship_prompt_compressor/`.
+parent directory `internship_prompt_compressor/` — either after `conda activate
+nlp`, or via `conda run -n nlp` without activating:
 
 ### From the parent directory (recommended)
 
@@ -185,3 +209,5 @@ python -m baseline {compress,decompress} [INPUT] [options]
 | `encoding.py`  | pseudo-Huffman symbol generator                              |
 | `cli.py`       | argparse front-end (`compress` / `decompress` subcommands)  |
 | `__main__.py`  | makes `python -m baseline` work                              |
+| `requirements.txt` | pip dependencies (`spacy>=3.7`)                          |
+| `README.md`    | this manual                                                |

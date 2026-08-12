@@ -1,0 +1,4 @@
+# Prompt Compressor -- baseline runtime dependencies
+# Install:  pip install -r requirements.txt
+# Then:     python -m spacy download en_core_web_sm
+spacy>=3.7
