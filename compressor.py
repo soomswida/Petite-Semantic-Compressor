@@ -176,8 +176,8 @@ class Compressor:
         for tok in doc:
             if tok.is_space or tok.is_punct or not tok.is_alpha:
                 continue
-            # Preserve normal nouns
-            if tok.pos_ != "PRON":
+            # Preserve normal nouns and encode proper nouns
+            if tok.pos_ != "PROPN": 
                 continue
             if tok.pos_ not in NOUN_POS:
                 continue
