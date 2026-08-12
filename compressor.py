@@ -6,7 +6,11 @@ Each encoding layer owns its own dictionary (hash table), giving O(1) lookups:
     2. PruningLayer   - grammar-aware filtering (dependency tree pruning):
                         drop adjectives that modify encoded nouns and drop
                         adverbs (negations are preserved for safety)
-    3. NounLayer      - pseudo-Huffman: nouns & proper nouns -> A, B, ..., AB
+    3. DomainLayer    - optional: per-noun transformer classifier keeps
+                        domain-relevant nouns (e.g. "function") verbatim
+                        (DistilBERT / BERT-tiny, see domain.py)
+    4. NounLayer      - pseudo-Huffman: proper nouns + irrelevant normal
+                        nouns -> A, B, ..., AB
 
 The order follows specification.md: obvious redundancy first (rules that need
 verification), then the final pseudo-Huffman coding layer.
@@ -76,6 +80,8 @@ class Compressor:
         keep_negation_adverbs: bool = True,
         keep_determiners: bool = True,
         encode_logical: bool = True,
+        domain_model: str | None = None,
+        domain_threshold: float = 0.5,
     ) -> None:
         self.nlp = nlp if nlp is not None else spacy.load(model)
         self.prune_adjectives = prune_adjectives
@@ -83,6 +89,11 @@ class Compressor:
         self.keep_negation_adverbs = keep_negation_adverbs
         self.keep_determiners = keep_determiners
         self.encode_logical = encode_logical
+        self.domain = None
+        if domain_model:
+            from .domain import DomainClassifier
+
+            self.domain = DomainClassifier(domain_model, domain_threshold)
 
         self.logical_layer = LogicalLayer()
         self.noun_layer = NounLayer(predesignated={n.lower() for n in predesignated_nouns})
@@ -95,13 +106,14 @@ class Compressor:
     def compress(self, text: str) -> str:
         """Compress `text` and record per-layer dictionaries for decoding."""
         doc = self.nlp(text)
+        self._stats = {}
 
         logical = self._logical_replacements(doc)
         targets = self._target_nouns(doc, logical)
         pruned = self._pruned_tokens(doc, targets, logical)
         noun_map = self._build_noun_map(doc, targets, pruned, logical)
 
-        self._stats = {
+        self._stats.update({
             "doc_tokens": len(doc),
             "word_tokens": sum(1 for t in doc if not t.is_space),
             "nouns_encoded": len(noun_map),
@@ -109,7 +121,7 @@ class Compressor:
             "pruned": len(pruned),
             "logical_replaced": sum(1 for v in logical.values() if v),
             "orig_chars": len(text),
-        }
+        })
 
         out = self._reconstruct(doc, pruned, logical, noun_map)
         self._stats["compressed_chars"] = len(out)
@@ -171,13 +183,16 @@ class Compressor:
         return replacements
 
     def _target_nouns(self, doc, logical: dict[int, str]) -> set[int]:
-        """Layer (3) candidates: nouns / proper nouns that will be encoded."""
-        targets: set[int] = set()
+        """Layer (3) candidates.
+
+        Proper nouns are always encoded.  Normal nouns are encoded only when
+        the domain classifier (if enabled) judges them irrelevant; relevant
+        nouns (e.g. "function") are preserved verbatim.
+        """
+        proper: set[int] = set()
+        nouns: set[int] = set()
         for tok in doc:
             if tok.is_space or tok.is_punct or not tok.is_alpha:
-                continue
-            # Preserve normal nouns and encode proper nouns
-            if tok.pos_ != "PROPN": 
                 continue
             if tok.pos_ not in NOUN_POS:
                 continue
@@ -187,8 +202,37 @@ class Compressor:
                 continue
             if tok.lemma_.lower() in self.noun_layer.predesignated:
                 continue
-            targets.add(tok.i)
-        return targets
+            if tok.pos_ == "PROPN":
+                proper.add(tok.i)
+            else:
+                nouns.add(tok.i)
+
+        relevant = self._domain_relevant_nouns(doc, nouns)
+        self._stats["nouns_relevant"] = len(relevant)
+        return proper | (nouns - relevant)
+
+    def _domain_relevant_nouns(self, doc, noun_candidates: set[int]) -> set[int]:
+        """Noun token indices to preserve.  With no classifier, every normal
+        noun is conservatively preserved; with one, only nouns predicted
+        domain-relevant."""
+        nouns = [t for t in doc if t.i in noun_candidates and t.pos_ == "NOUN"]
+        if self.domain is None:
+            return {t.i for t in nouns}
+        if not nouns:
+            return set()
+        marked = [self._mark_sentence(t) for t in nouns]
+        flags = self.domain.is_relevant(marked)
+        return {t.i for t, keep in zip(nouns, flags) if keep}
+
+    @staticmethod
+    def _mark_sentence(tok) -> str:
+        """Rebuild tok's sentence with the target noun wrapped in parentheses."""
+        parts = [
+            f"({t.text})" if t.i == tok.i else t.text
+            for t in tok.sent
+            if not t.is_space
+        ]
+        return " ".join(parts)
 
     def _pruned_tokens(self, doc, targets: set[int], logical: dict[int, str]) -> set[int]:
         """Grammar-aware filtering (dependency tree pruning).
@@ -314,6 +358,7 @@ class Compressor:
         return (
             f"tokens            : {s.get('word_tokens')} words / {s.get('doc_tokens')} spaCy tokens\n"
             f"encoded nouns     : {s.get('nouns_encoded')} of {s.get('nouns_total')}\n"
+            f"relevant nouns    : {s.get('nouns_relevant', 0)} (preserved by domain layer)\n"
             f"pruned tokens     : {s.get('pruned')}\n"
             f"logical replaced  : {s.get('logical_replaced')}\n"
             f"chars             : {s.get('orig_chars')} -> {s.get('compressed_chars')}\n"

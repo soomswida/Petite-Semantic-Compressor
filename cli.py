@@ -18,6 +18,8 @@ def _compressor_from_args(args) -> Compressor:
         keep_negation_adverbs=not getattr(args, "drop_negation_adverbs", False),
         keep_determiners=not getattr(args, "drop_determiners", False),
         encode_logical=not getattr(args, "no_logical", False),
+        domain_model=getattr(args, "domain_model", "") or None,
+        domain_threshold=getattr(args, "domain_threshold", 0.5),
     )
 
 
@@ -56,6 +58,11 @@ def main(argv=None) -> int:
                            help="drop a/an/the")
             p.add_argument("--drop-negation-adverbs", action="store_true",
                            help="erase negation adverbs (not, never, ...)")
+            p.add_argument("--domain-model", default="",
+                           help="transformers model/path for domain-relevance "
+                                "noun classification (e.g. distilbert-base-uncased)")
+            p.add_argument("--domain-threshold", type=float, default=0.5,
+                           help="relevance probability threshold (default 0.5)")
 
     args = parser.parse_args(argv)
     text = _read_input(args).strip()

@@ -17,6 +17,13 @@ dependencies = [
 [project.scripts]
 prompt-compressor = "baseline.cli:main"
 
+[project.optional-dependencies]
+domain = [
+    "transformers>=4.36,<5",
+    "torch>=2.0",
+    "accelerate>=0.26",
+]
+
 [tool.uv]
 package = true
 
