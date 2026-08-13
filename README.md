@@ -62,9 +62,12 @@ Decides which **noun chunks** the final layer will encode. A chunk is kept
 verbatim when it:
 
 - contains a **number, percent, currency or pronoun** (digits must survive),
-- contains an **arithmetic keyword** (`discount`, `cost`, `price`, `sale`,
-  `percent`, ... — the deterministic allowlist `ARITHMETIC_KEYWORDS` in
-  `logical.py`, extended with `--keep-nouns`),
+- overlaps a **quantity-family NER span** (`MONEY`, `PERCENT`, `QUANTITY`,
+  `TIME`, `DATE`, `CARDINAL`, `ORDINAL` — protects measurement units inside
+  phrases like `60 miles per hour`),
+- contains an **arithmetic keyword** (the deterministic allowlist
+  `ARITHMETIC_KEYWORDS` in `logical.py`, grouped by money / quantity /
+  geometry and extended with `--keep-nouns`),
 - contains a **predesignated** lemma (`--predesignated`),
 - is a spaCy misparse such as `back` in "back to school", or
 - the **domain layer** (Layer 3) judges its head noun domain-relevant.
@@ -157,7 +160,8 @@ because digits must survive, and the generic chunk `the recipe` is encoded.)
 
 ```
 An instrument store gives a 10% discount to all students off the original cost of an instrument. During a back to school sale an additional 15% is taken off the discounted price. Julie, a student at the local high school, purchases a flute for $306. How much did it originally cost?
-→ (no NLI) An instrument store gives a 10% discount to A off the original cost of an instrument. During a back to school sale an additional 15% is taken off the discounted price. B, a student at C, purchases D for $306. How much did it cost?
+→ (no NLI) A gives a 10% discount to B off the original cost of C. During a back to school sale an additional 15% is taken off the discounted price. D, E at F, purchases G for $306. How much did it cost?
+→ (with NLI) An instrument store gives a 10% discount to A off the original cost of an instrument. During a back to school sale an additional 15% is taken off the discounted price. B, a student at C, purchases D for $306. How much did it cost?
 ```
 
 The arithmetic keywords (`discount`, `cost`, `price`, `sale`, the `10%`/`15%`/
@@ -166,7 +170,10 @@ entity labels (`all students`, `Julie`, `the local high school`, `a flute`)
 collapse to letters an LLM can still disambiguate from context. With the NLI
 layer active (`--domain-model ... --domain-hypothesis mathematics`) the
 scenario entities `An instrument store` / `an instrument` / `a student` are
-preserved as well, at the cost of a higher compression ratio.
+preserved as well, at the cost of a higher compression ratio. See
+`examples/word_problem.py` for the regression suite (survivors + a ratio
+ceiling on the entity-rich examples) covering speed/miles, perimeter/area,
+train durations and bill/tax problems.
 
 ---
 

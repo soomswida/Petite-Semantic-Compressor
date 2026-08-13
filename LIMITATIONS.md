@@ -28,13 +28,22 @@ kept verbatim when *any* token inside it is an arithmetic keyword or a
 misparse guard. `school sale` is one noun chunk; `sale` is an arithmetic
 keyword, so the entire chunk — including `school` — survives.
 
+The deterministic "safety net" that causes this is now two-part:
+- **`ARITHMETIC_KEYWORDS`** — a curated word-identity allowlist (money,
+  quantity/measurement, arithmetic relations, geometric measures).
+- **NER-overlap** — any chunk overlapping a spaCy quantity-family entity
+  (`MONEY`, `PERCENT`, `QUANTITY`, `TIME`, `DATE`, `CARDINAL`, `ORDINAL`) is
+  kept, protecting measurement units inside phrases like `60 miles per hour`
+  even when no number sits in the same chunk.
+
 ### Where the limitation lives
 
 | location | role |
 |---|---|
-| `compressor.py:239-244` | the "any token in `keep_nouns` → keep whole chunk" check inside `_target_chunks` |
-| `logical.py:89` | `ARITHMETIC_KEYWORDS` allowlist (contains `sale`) |
-| `compressor.py:45` | `NON_ENCODABLE_NOUNS = {"back"}` — spaCy mis-tags `back` as a noun in "back to school" |
+| `compressor.py:266-268` | the "any token in `keep_nouns` → keep whole chunk" check inside `_target_chunks` |
+| `logical.py:91` | `ARITHMETIC_KEYWORDS` allowlist (contains `sale`) |
+| `compressor.py:46` | `NON_ENCODABLE_NOUNS = {"back"}` — spaCy mis-tags `back` as a noun in "back to school" |
+| `compressor.py:53, 295` | `QUANTITY_ENTITY_LABELS` + `_quantity_entity_tokens` — the NER-overlap safety net |
 
 ### The trade-off
 
@@ -42,6 +51,18 @@ This is deliberate conservatism. Encoding `discount`, `cost`, `price` or
 `sale` to a letter destroys a math word problem, so the rule errs on the side
 of keeping context. The cost is slightly worse compression (a spelled-out
 `school`) than the theoretical optimum. **Correctness over compactness.**
+
+Two consequences of the word-identity allowlist:
+
+- **Context-insensitive over-keeping.** A lemma on the allowlist is kept even
+  when it is incidental (`speed` in "the speed of the plot", `area` in "the
+  seating area"). Acceptable for a word-problem compressor; the strict
+  alternative would need the NLI layer.
+- **Domain-dense text is near-incompressible.** When nearly every noun is
+  arithmetic — e.g. `The total bill including tax came to $48.50. The tax
+  rate is 8%.` — the aggressive pass correctly compresses almost nothing
+  (ratio ≈ 1.0): there is nothing safe to drop. The aggressive policy shines
+  on *entity-rich* problems (flute: ratio 0.681), not on arithmetic soup.
 
 ### Possible future improvement (noted, not built)
 
@@ -86,7 +107,11 @@ entities matters more than the ratio (e.g. ambiguous names, domain terms).
   passes through unchanged). Making the round-trip work across processes
   requires persisting the dictionaries (a planned sidecar feature).
 - **Pruned adverbs cannot be restored.** `originally` is dropped by the
-  pruning layer (`_pruned_tokens`, `compressor.py:315`) as redundant, so
-  decompression reproduces the original up to pruned adverbs.
+  pruning layer (`_pruned_tokens`, `compressor.py:349`) as redundant, so
+  decompression reproduces the original up to pruned adverbs. Measure adverbs
+  in questions ("How **far**…", "How **long**…") are exempted via
+  `_is_question_measure` (`compressor.py:493`) — dropping them would change
+  the question. Interrogative noun phrases (`How many apples …`) are likewise
+  never encoded (`_target_chunks` keeps any chunk starting with `how`).
 - **Capital-literal codes are ambiguous** with real uppercase words; the
   decompressor mitigates this by only matching isolated capital runs.

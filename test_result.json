@@ -1,0 +1,802 @@
+[
+  {
+    "id": 1,
+    "chars": 282,
+    "no_ratio": 0.6809,
+    "nli_ratio": 0.8156,
+    "no_out": "A gives a 10% discount to B off the original cost of C. During a back to school sale an additional 15% is taken off the discounted price. D, E at F, purchases G for $306. How much did it cost?",
+    "nli_out": "An instrument store gives a 10% discount to A off the original cost of an instrument. During a back to school sale an additional 15% is taken off the discounted price. B, a student at C, purchases D for $306. How much did it cost?"
+  },
+  {
+    "id": 2,
+    "chars": 134,
+    "no_ratio": 0.8507,
+    "nli_ratio": 0.903,
+    "no_out": "A is marked 40% from its wholesale price & put on sale at 25% . If it sells for $63, what was the wholesale price?",
+    "nli_out": "A jacket is marked 40% from its wholesale price & put on sale at 25% . If it sells for $63, what was the wholesale price?"
+  },
+  {
+    "id": 3,
+    "chars": 126,
+    "no_ratio": 0.8492,
+    "nli_ratio": 0.8492,
+    "no_out": "A invests $2000 in B that pays 5% annual simple interest. How much total money will she have after 3 years?",
+    "nli_out": "A invests $2000 in B that pays 5% annual simple interest. How much total money will she have after 3 years?"
+  },
+  {
+    "id": 4,
+    "chars": 89,
+    "no_ratio": 0.7528,
+    "nli_ratio": 1.0,
+    "no_out": "A store's sales increased from 800 units to 1000 units. What was A?",
+    "nli_out": "A store's sales increased from 800 units to 1000 units. What was the percentage increase?"
+  },
+  {
+    "id": 5,
+    "chars": 72,
+    "no_ratio": 0.8889,
+    "nli_ratio": 0.8889,
+    "no_out": "After a 15% discount, A costs $340. What was its original price?",
+    "nli_out": "After a 15% discount, A costs $340. What was its original price?"
+  },
+  {
+    "id": 6,
+    "chars": 69,
+    "no_ratio": 0.7971,
+    "nli_ratio": 0.8841,
+    "no_out": "A of 30 students has 40% girls. How many boys are in B?",
+    "nli_out": "A class of 30 students has 40% girls. How many boys are in A?"
+  },
+  {
+    "id": 7,
+    "chars": 96,
+    "no_ratio": 0.7604,
+    "nli_ratio": 0.9062,
+    "no_out": "A is 25% salt. If there are 50 grams of B, what is the total weight of C?",
+    "nli_out": "A is 25% salt. If there are 50 grams of salt, what is the total weight of the solution?"
+  },
+  {
+    "id": 8,
+    "chars": 130,
+    "no_ratio": 0.8923,
+    "nli_ratio": 0.8923,
+    "no_out": "The price of A increased by 20% & decreased by 20%. Is the final price higher, lower, | equal to the original price?",
+    "nli_out": "The price of A increased by 20% & decreased by 20%. Is the final price higher, lower, | equal to the original price?"
+  },
+  {
+    "id": 9,
+    "chars": 93,
+    "no_ratio": 0.828,
+    "nli_ratio": 0.828,
+    "no_out": "A buys B at 3 for $1 & sells them at 5 for $3. What is his profit percentage?",
+    "nli_out": "A buys B at 3 for $1 & sells them at 5 for $3. What is his profit percentage?"
+  },
+  {
+    "id": 10,
+    "chars": 97,
+    "no_ratio": 0.9278,
+    "nli_ratio": 1.0,
+    "no_out": "A depreciates 15% per B. If it is worth $14450 after 2 years, what was its original value?",
+    "nli_out": "A car depreciates 15% per year. If it is worth $14450 after 2 years, what was its original value?"
+  },
+  {
+    "id": 11,
+    "chars": 98,
+    "no_ratio": 0.9286,
+    "nli_ratio": 0.9286,
+    "no_out": "John's salary was increased by 10% & by another 10%. What is the total percentage increase?",
+    "nli_out": "John's salary was increased by 10% & by another 10%. What is the total percentage increase?"
+  },
+  {
+    "id": 12,
+    "chars": 85,
+    "no_ratio": 0.8706,
+    "nli_ratio": 0.8706,
+    "no_out": "A costs $480 before an 8% sales tax. What is the total cost including tax?",
+    "nli_out": "A costs $480 before an 8% sales tax. What is the total cost including tax?"
+  },
+  {
+    "id": 13,
+    "chars": 99,
+    "no_ratio": 0.8687,
+    "nli_ratio": 0.9091,
+    "no_out": "A serves 6 people & requires 2 cups of B. How many cups are needed to serve 15 people?",
+    "nli_out": "A serves 6 people & requires 2 cups of flour. How many cups are needed to serve 15 people?"
+  },
+  {
+    "id": 14,
+    "chars": 108,
+    "no_ratio": 0.6204,
+    "nli_ratio": 0.6204,
+    "no_out": "In B of 1200 students, 55% take A. How many students do not take A?",
+    "nli_out": "In B of 1200 students, 55% take A. How many students do not take A?"
+  },
+  {
+    "id": 15,
+    "chars": 78,
+    "no_ratio": 0.9359,
+    "nli_ratio": 0.9359,
+    "no_out": "A is on sale at 30% off the regular price of $90. What is the sale price?",
+    "nli_out": "A is on sale at 30% off the regular price of $90. What is the sale price?"
+  },
+  {
+    "id": 16,
+    "chars": 108,
+    "no_ratio": 0.8056,
+    "nli_ratio": 0.8981,
+    "no_out": "A offers 4% annual interest compounded . If $500 is deposited, what is B after 2 years?",
+    "nli_out": "A offers 4% annual interest compounded . If $500 is deposited, what is the balance after 2 years?"
+  },
+  {
+    "id": 17,
+    "chars": 95,
+    "no_ratio": 0.7684,
+    "nli_ratio": 1.0,
+    "no_out": "A baseball player's batting average rose from 0.280 to 0.320. What was A?",
+    "nli_out": "A baseball player's batting average rose from 0.280 to 0.320. What was the percentage increase?"
+  },
+  {
+    "id": 18,
+    "chars": 69,
+    "no_ratio": 1.0,
+    "nli_ratio": 1.0,
+    "no_out": "If a $120 item is discounted by $36, what is the discount percentage?",
+    "nli_out": "If a $120 item is discounted by $36, what is the discount percentage?"
+  },
+  {
+    "id": 19,
+    "chars": 91,
+    "no_ratio": 0.7473,
+    "nli_ratio": 0.7473,
+    "no_out": "A makes a 25% profit by selling B for $75. What did the D pay for C?",
+    "nli_out": "A makes a 25% profit by selling B for $75. What did the D pay for C?"
+  },
+  {
+    "id": 20,
+    "chars": 101,
+    "no_ratio": 0.7525,
+    "nli_ratio": 0.802,
+    "no_out": "During a sale, A are 15% . If B pays $51 for C, what was the original price?",
+    "nli_out": "During a sale, A are 15% . If B pays $51 for a lamp, what was the original price?"
+  },
+  {
+    "id": 21,
+    "chars": 91,
+    "no_ratio": 0.956,
+    "nli_ratio": 0.956,
+    "no_out": "A travels at an average speed of 60 miles per hour for 3 hours. How far does it travel?",
+    "nli_out": "A travels at an average speed of 60 miles per hour for 3 hours. How far does it travel?"
+  },
+  {
+    "id": 22,
+    "chars": 107,
+    "no_ratio": 0.8505,
+    "nli_ratio": 0.9065,
+    "no_out": "A leaves B at 3:15 pm & arrives at 5:45 pm, covering 150 miles. What was its average speed?",
+    "nli_out": "A train leaves A at 3:15 pm & arrives at 5:45 pm, covering 150 miles. What was its average speed?"
+  },
+  {
+    "id": 23,
+    "chars": 83,
+    "no_ratio": 0.8193,
+    "nli_ratio": 0.8193,
+    "no_out": "A travels 48 miles in 3 hours. What is the average speed in B per C?",
+    "nli_out": "A travels 48 miles in 3 hours. What is the average speed in B per C?"
+  },
+  {
+    "id": 24,
+    "chars": 145,
+    "no_ratio": 0.8483,
+    "nli_ratio": 0.869,
+    "no_out": "2 trains start from A 300 miles & travel toward each other at 50 miles per hour & 70 miles per B. How long until they meet?",
+    "nli_out": "2 trains start from A 300 miles & travel toward each other at 50 miles per hour & 70 miles per hour. How long until they meet?"
+  },
+  {
+    "id": 25,
+    "chars": 74,
+    "no_ratio": 0.9189,
+    "nli_ratio": 1.0,
+    "no_out": "A flies at 500 miles per hour for 2.5 hours. How far does it travel?",
+    "nli_out": "A plane flies at 500 miles per hour for 2.5 hours. How far does it travel?"
+  },
+  {
+    "id": 26,
+    "chars": 82,
+    "no_ratio": 0.8049,
+    "nli_ratio": 0.8049,
+    "no_out": "A completes B of 26.2 miles in 4 hours. What is the average speed?",
+    "nli_out": "A completes B of 26.2 miles in 4 hours. What is the average speed?"
+  },
+  {
+    "id": 27,
+    "chars": 126,
+    "no_ratio": 0.7381,
+    "nli_ratio": 0.7381,
+    "no_out": "A travels downstream at 12 miles per hour & at 8 miles per hour. What is the speed of B in C?",
+    "nli_out": "A travels downstream at 12 miles per hour & at 8 miles per hour. What is the speed of B in C?"
+  },
+  {
+    "id": 28,
+    "chars": 89,
+    "no_ratio": 0.764,
+    "nli_ratio": 0.8427,
+    "no_out": "A going 45 miles per hour takes 20 minutes to reach B. How far is C?",
+    "nli_out": "A going 45 miles per hour takes 20 minutes to reach B. How far is the town?"
+  },
+  {
+    "id": 29,
+    "chars": 74,
+    "no_ratio": 0.8514,
+    "nli_ratio": 0.8514,
+    "no_out": "A travels 180 miles at 60 miles per hour. How long does B take?",
+    "nli_out": "A travels 180 miles at 60 miles per hour. How long does B take?"
+  },
+  {
+    "id": 30,
+    "chars": 120,
+    "no_ratio": 0.8833,
+    "nli_ratio": 0.8833,
+    "no_out": "A walks at 3 miles per hour for 2 hours & runs at 6 miles per hour for 1 hour. What is the total distance?",
+    "nli_out": "A walks at 3 miles per hour for 2 hours & runs at 6 miles per hour for 1 hour. What is the total distance?"
+  },
+  {
+    "id": 31,
+    "chars": 102,
+    "no_ratio": 0.7255,
+    "nli_ratio": 0.7255,
+    "no_out": "A train 200 meters passes A in 10 seconds. What is its speed in B per 2nd?",
+    "nli_out": "A train 200 meters passes A in 10 seconds. What is its speed in B per 2nd?"
+  },
+  {
+    "id": 32,
+    "chars": 151,
+    "no_ratio": 0.6291,
+    "nli_ratio": 0.7285,
+    "no_out": "2 cars leave A at B in C at 40 miles per hour & 60 miles per D. How far are they after 2 hours?",
+    "nli_out": "2 cars leave A at the same time in B at 40 miles per hour & 60 miles per hour. How far are they after 2 hours?"
+  },
+  {
+    "id": 33,
+    "chars": 86,
+    "no_ratio": 0.7674,
+    "nli_ratio": 0.7674,
+    "no_out": "A flies 350 miles at a speed of 175 miles per hour. How long is B?",
+    "nli_out": "A flies 350 miles at a speed of 175 miles per hour. How long is B?"
+  },
+  {
+    "id": 34,
+    "chars": 74,
+    "no_ratio": 0.8378,
+    "nli_ratio": 1.0,
+    "no_out": "A at 0.1 meters per minute. How far does it travel in 2 hours?",
+    "nli_out": "A snail moves at 0.1 meters per minute. How far does it travel in 2 hours?"
+  },
+  {
+    "id": 35,
+    "chars": 110,
+    "no_ratio": 0.8636,
+    "nli_ratio": 0.8636,
+    "no_out": "A averages 45 miles per hour & has a 270-mile route. If it leaves at 9 am, when does it arrive?",
+    "nli_out": "A averages 45 miles per hour & has a 270-mile route. If it leaves at 9 am, when does it arrive?"
+  },
+  {
+    "id": 36,
+    "chars": 115,
+    "no_ratio": 0.7739,
+    "nli_ratio": 0.9652,
+    "no_out": "The perimeter of A is 24 feet & its area is 35 square feet. Find the length & width of B.",
+    "nli_out": "The perimeter of a rectangle is 24 feet & its area is 35 square feet. Find the length & width of the rectangle."
+  },
+  {
+    "id": 37,
+    "chars": 78,
+    "no_ratio": 0.8974,
+    "nli_ratio": 1.0,
+    "no_out": "A has a radius of 7 inches. What is its circumference? Use 3.14 for B.",
+    "nli_out": "A circle has a radius of 7 inches. What is its circumference? Use 3.14 for pi."
+  },
+  {
+    "id": 38,
+    "chars": 99,
+    "no_ratio": 0.8889,
+    "nli_ratio": 0.9798,
+    "no_out": "The area of A is 30 square centimeters & its base is 10 centimeters. What is its height?",
+    "nli_out": "The area of a triangle is 30 square centimeters & its base is 10 centimeters. What is its height?"
+  },
+  {
+    "id": 39,
+    "chars": 75,
+    "no_ratio": 0.72,
+    "nli_ratio": 0.72,
+    "no_out": "A is 12 meters long & 8 meters wide. What is its area?",
+    "nli_out": "A is 12 meters long & 8 meters wide. What is its area?"
+  },
+  {
+    "id": 40,
+    "chars": 73,
+    "no_ratio": 0.9041,
+    "nli_ratio": 0.9726,
+    "no_out": "The volume of A is 216 cubic inches. What is the length of 1 edge?",
+    "nli_out": "The volume of a cube is 216 cubic inches. What is the length of 1 edge?"
+  },
+  {
+    "id": 41,
+    "chars": 109,
+    "no_ratio": 0.8899,
+    "nli_ratio": 0.9817,
+    "no_out": "A has a radius of 3 centimeters & a height of 10 centimeters. What is its volume? Use 3.14 for B.",
+    "nli_out": "A cylinder has a radius of 3 centimeters & a height of 10 centimeters. What is its volume? Use 3.14 for pi."
+  },
+  {
+    "id": 42,
+    "chars": 84,
+    "no_ratio": 0.7262,
+    "nli_ratio": 0.9286,
+    "no_out": "2 angles of A 50 degrees & 60 degrees. What is the 3rd angle?",
+    "nli_out": "2 angles of a triangle measure 50 degrees & 60 degrees. What is the 3rd angle?"
+  },
+  {
+    "id": 43,
+    "chars": 56,
+    "no_ratio": 0.875,
+    "nli_ratio": 1.0,
+    "no_out": "A has a perimeter of 48 meters. What is its area?",
+    "nli_out": "A square has a perimeter of 48 meters. What is its area?"
+  },
+  {
+    "id": 44,
+    "chars": 87,
+    "no_ratio": 0.908,
+    "nli_ratio": 1.0,
+    "no_out": "The circumference of A is 44 centimeters. What is its diameter? Use 3.14 for B.",
+    "nli_out": "The circumference of a circle is 44 centimeters. What is its diameter? Use 3.14 for pi."
+  },
+  {
+    "id": 45,
+    "chars": 106,
+    "no_ratio": 0.8302,
+    "nli_ratio": 0.9623,
+    "no_out": "A has B of 8 centimeters & 12 centimeters & a height of 5 centimeters. What is its area?",
+    "nli_out": "A trapezoid has bases of 8 centimeters & 12 centimeters & a height of 5 centimeters. What is its area?"
+  },
+  {
+    "id": 46,
+    "chars": 100,
+    "no_ratio": 0.62,
+    "nli_ratio": 0.96,
+    "no_out": "A of B is 13 centimeters & 1 side is 5 centimeters. What is C?",
+    "nli_out": "The diagonal of a rectangle is 13 centimeters & 1 side is 5 centimeters. What is the other side?"
+  },
+  {
+    "id": 47,
+    "chars": 76,
+    "no_ratio": 0.8947,
+    "nli_ratio": 1.0,
+    "no_out": "A has a radius of 3 centimeters. What is its volume? Use 3.14 for B.",
+    "nli_out": "A sphere has a radius of 3 centimeters. What is its volume? Use 3.14 for pi."
+  },
+  {
+    "id": 48,
+    "chars": 98,
+    "no_ratio": 0.8163,
+    "nli_ratio": 0.898,
+    "no_out": "The sum of the interior angles of A is 1080 degrees. How many sides does B have?",
+    "nli_out": "The sum of the interior angles of a polygon is 1080 degrees. How many sides does A have?"
+  },
+  {
+    "id": 49,
+    "chars": 82,
+    "no_ratio": 0.7439,
+    "nli_ratio": 0.9756,
+    "no_out": "A has B of 9 meters & a height of 6 meters. What is its area?",
+    "nli_out": "A parallelogram has a base of 9 meters & a height of 6 meters. What is its area?"
+  },
+  {
+    "id": 50,
+    "chars": 81,
+    "no_ratio": 0.5185,
+    "nli_ratio": 0.9753,
+    "no_out": "Find the length of A of B C measure 6 & 8.",
+    "nli_out": "Find the length of the hypotenuse of a right triangle whose legs measure 6 & 8."
+  },
+  {
+    "id": 51,
+    "chars": 51,
+    "no_ratio": 0.9608,
+    "nli_ratio": 0.9608,
+    "no_out": "If x is 5 & A is 3, what is the value of 2x + 3y?",
+    "nli_out": "If x is 5 & A is 3, what is the value of 2x + 3y?"
+  },
+  {
+    "id": 52,
+    "chars": 25,
+    "no_ratio": 1.0,
+    "nli_ratio": 1.0,
+    "no_out": "Solve for A: 3x + 7 = 22.",
+    "nli_out": "Solve for A: 3x + 7 = 22."
+  },
+  {
+    "id": 53,
+    "chars": 67,
+    "no_ratio": 0.7761,
+    "nli_ratio": 0.9403,
+    "no_out": "The sum of 3 consecutive integers is 72. What are A?",
+    "nli_out": "The sum of 3 consecutive integers is 72. What are the integers?"
+  },
+  {
+    "id": 54,
+    "chars": 52,
+    "no_ratio": 0.6923,
+    "nli_ratio": 1.0,
+    "no_out": "A increased by 25% is 60. What is B?",
+    "nli_out": "A number increased by 25% is 60. What is the number?"
+  },
+  {
+    "id": 55,
+    "chars": 56,
+    "no_ratio": 0.6071,
+    "nli_ratio": 0.8929,
+    "no_out": "A decreased by 5 is 13. What is B?",
+    "nli_out": "a number decreased by 5 is 13. What is the number?"
+  },
+  {
+    "id": 56,
+    "chars": 39,
+    "no_ratio": 0.6667,
+    "nli_ratio": 0.6667,
+    "no_out": "Solve for A: x 2 + 4 = 10.",
+    "nli_out": "Solve for A: x 2 + 4 = 10."
+  },
+  {
+    "id": 57,
+    "chars": 56,
+    "no_ratio": 0.6786,
+    "nli_ratio": 0.9643,
+    "no_out": "The product of A & 7 is 63. What is B?",
+    "nli_out": "The product of a number & 7 is 63. What is the number?"
+  },
+  {
+    "id": 58,
+    "chars": 39,
+    "no_ratio": 0.7692,
+    "nli_ratio": 0.7692,
+    "no_out": "Solve for A: 2 x (x - 3) = 16.",
+    "nli_out": "Solve for x: 2 x (x - 3) = 16."
+  },
+  {
+    "id": 59,
+    "chars": 62,
+    "no_ratio": 0.7258,
+    "nli_ratio": 0.871,
+    "no_out": "If 4 more than 3 x a number is 25, what is A?",
+    "nli_out": "If 4 more than 3 x a number is 25, what is the number?"
+  },
+  {
+    "id": 60,
+    "chars": 30,
+    "no_ratio": 1.0,
+    "nli_ratio": 1.0,
+    "no_out": "Solve for A: 5x - 2x + 7 = 31.",
+    "nli_out": "Solve for A: 5x - 2x + 7 = 31."
+  },
+  {
+    "id": 61,
+    "chars": 70,
+    "no_ratio": 0.7429,
+    "nli_ratio": 0.9714,
+    "no_out": "The difference between A & its square is 20. Find B.",
+    "nli_out": "The difference between a number & its square is 20. Find the number."
+  },
+  {
+    "id": 62,
+    "chars": 33,
+    "no_ratio": 0.8485,
+    "nli_ratio": 0.8485,
+    "no_out": "Solve for A: x squared = 81.",
+    "nli_out": "Solve for A: x squared = 81."
+  },
+  {
+    "id": 63,
+    "chars": 47,
+    "no_ratio": 0.9574,
+    "nli_ratio": 0.9574,
+    "no_out": "If 2x + 5y = 23 & A = 3, find the value of x.",
+    "nli_out": "If 2x + 5y = 23 & A = 3, find the value of x."
+  },
+  {
+    "id": 64,
+    "chars": 45,
+    "no_ratio": 0.8889,
+    "nli_ratio": 0.8889,
+    "no_out": "Solve for A: (3x - 4) divided by 2 = 10.",
+    "nli_out": "Solve for A: (3x - 4) divided by 2 = 10."
+  },
+  {
+    "id": 65,
+    "chars": 97,
+    "no_ratio": 0.8041,
+    "nli_ratio": 0.9794,
+    "no_out": "A is 5 less than twice another number. The sum of the 2 numbers is 25. Find B.",
+    "nli_out": "A number is 5 less than twice another number. The sum of the 2 numbers is 25. Find the numbers."
+  },
+  {
+    "id": 66,
+    "chars": 49,
+    "no_ratio": 1.0,
+    "nli_ratio": 1.0,
+    "no_out": "The average of 4 numbers is 9. What is their sum?",
+    "nli_out": "The average of 4 numbers is 9. What is their sum?"
+  },
+  {
+    "id": 67,
+    "chars": 68,
+    "no_ratio": 0.9706,
+    "nli_ratio": 0.9706,
+    "no_out": "A student's test scores are 85, 92, 78, & 89. What is the average?",
+    "nli_out": "A student's test scores are 85, 92, 78, & 89. What is the average?"
+  },
+  {
+    "id": 68,
+    "chars": 100,
+    "no_ratio": 0.9,
+    "nli_ratio": 0.9,
+    "no_out": "The average of 5 numbers is 12. If 4 of them are 10, 14, 12, & 11, what is the 5th number?",
+    "nli_out": "The average of 5 numbers is 12. If 4 of them are 10, 14, 12, & 11, what is the 5th number?"
+  },
+  {
+    "id": 69,
+    "chars": 79,
+    "no_ratio": 0.6582,
+    "nli_ratio": 1.0,
+    "no_out": "A of 6 numbers is 15. If B 20 is removed, what is C?",
+    "nli_out": "The mean of 6 numbers is 15. If the number 20 is removed, what is the new mean?"
+  },
+  {
+    "id": 70,
+    "chars": 103,
+    "no_ratio": 0.7767,
+    "nli_ratio": 0.9515,
+    "no_out": "A class average on A was 82. If there were 25 students, what was the total of B?",
+    "nli_out": "A class average on A was 82. If there were 25 students, what was the total of all the test scores?"
+  },
+  {
+    "id": 71,
+    "chars": 124,
+    "no_ratio": 0.9839,
+    "nli_ratio": 0.9839,
+    "no_out": "The average weight of 5 people is 60 kilograms. If a 6th person weighing 72 kilograms joins them, what is the new average?",
+    "nli_out": "The average weight of 5 people is 60 kilograms. If a 6th person weighing 72 kilograms joins them, what is the new average?"
+  },
+  {
+    "id": 72,
+    "chars": 150,
+    "no_ratio": 0.82,
+    "nli_ratio": 0.84,
+    "no_out": "A traveled at 50 miles per hour for the 1st 2 hours & 70 miles per B for the next 3 hours. What is the average speed for C?",
+    "nli_out": "A traveled at 50 miles per hour for the 1st 2 hours & 70 miles per hour for the next 3 hours. What is the average speed for B?"
+  },
+  {
+    "id": 73,
+    "chars": 54,
+    "no_ratio": 0.963,
+    "nli_ratio": 0.963,
+    "no_out": "The average of A & 14 is 11. What is the value of A?",
+    "nli_out": "The average of A & 14 is 11. What is the value of x?"
+  },
+  {
+    "id": 74,
+    "chars": 112,
+    "no_ratio": 0.875,
+    "nli_ratio": 0.875,
+    "no_out": "In 4 games A scored 80, 95, 88, & 89. What must he score in the 5th game to have an average of 90?",
+    "nli_out": "In 4 games A scored 80, 95, 88, & 89. What must he score in the 5th game to have an average of 90?"
+  },
+  {
+    "id": 75,
+    "chars": 81,
+    "no_ratio": 0.679,
+    "nli_ratio": 0.9753,
+    "no_out": "A of B 3, 7, 9, 12, & x is 9. C of values could x take?",
+    "nli_out": "The median of the set 3, 7, 9, 12, & x is 9. What range of values could x take?"
+  },
+  {
+    "id": 76,
+    "chars": 27,
+    "no_ratio": 1.0,
+    "nli_ratio": 1.0,
+    "no_out": "Divide 60 in the ratio 2:3.",
+    "nli_out": "Divide 60 in the ratio 2:3."
+  },
+  {
+    "id": 77,
+    "chars": 106,
+    "no_ratio": 0.8019,
+    "nli_ratio": 0.8396,
+    "no_out": "B requires A & C in the ratio 3:2. If 6 cups of A are used, how much sugar is needed?",
+    "nli_out": "A requires B & C in the ratio 3:2. If 6 cups of flour are used, how much sugar is needed?"
+  },
+  {
+    "id": 78,
+    "chars": 100,
+    "no_ratio": 0.79,
+    "nli_ratio": 0.79,
+    "no_out": "The ratio of A to B in C is 4:5. If there are 18 girls, how many boys are in D?",
+    "nli_out": "The ratio of A to B in C is 4:5. If there are 18 girls, how many boys are in D?"
+  },
+  {
+    "id": 79,
+    "chars": 77,
+    "no_ratio": 0.9351,
+    "nli_ratio": 0.9351,
+    "no_out": "If 6 workers can build A in 10 days, how many days will 15 workers take?",
+    "nli_out": "If 6 workers can build A in 10 days, how many days will 15 workers take?"
+  },
+  {
+    "id": 80,
+    "chars": 118,
+    "no_ratio": 0.7966,
+    "nli_ratio": 0.9322,
+    "no_out": "A has B of 1:100000. 2 towns are 8 centimeters on C. What is the actual distance between them?",
+    "nli_out": "A map has a scale of 1:100000. 2 towns are 8 centimeters on the map. What is the actual distance between them?"
+  },
+  {
+    "id": 81,
+    "chars": 85,
+    "no_ratio": 0.8824,
+    "nli_ratio": 0.8824,
+    "no_out": "3 numbers are in the ratio 1:2:3 & their sum is 48. What are the 3 numbers?",
+    "nli_out": "3 numbers are in the ratio 1:2:3 & their sum is 48. What are the 3 numbers?"
+  },
+  {
+    "id": 82,
+    "chars": 43,
+    "no_ratio": 1.0,
+    "nli_ratio": 1.0,
+    "no_out": "If 5 pens cost $7, how much do 8 pens cost?",
+    "nli_out": "If 5 pens cost $7, how much do 8 pens cost?"
+  },
+  {
+    "id": 83,
+    "chars": 105,
+    "no_ratio": 1.0,
+    "nli_ratio": 1.0,
+    "no_out": "The ratio of a rectangle's length to its width is 5:3. If the width is 9 centimeters, what is the length?",
+    "nli_out": "The ratio of a rectangle's length to its width is 5:3. If the width is 9 centimeters, what is the length?"
+  },
+  {
+    "id": 84,
+    "chars": 94,
+    "no_ratio": 0.8936,
+    "nli_ratio": 0.8936,
+    "no_out": "B travels 150 kilometers on 12 liters of A. How far can it travel on 20 liters of A?",
+    "nli_out": "B travels 150 kilometers on 12 liters of A. How far can it travel on 20 liters of A?"
+  },
+  {
+    "id": 85,
+    "chars": 103,
+    "no_ratio": 0.7864,
+    "nli_ratio": 0.7864,
+    "no_out": "The ratio of A to B at C was 2:7. If 49 children attended, how many adults were ?",
+    "nli_out": "The ratio of A to B at C was 2:7. If 49 children attended, how many adults were ?"
+  },
+  {
+    "id": 86,
+    "chars": 139,
+    "no_ratio": 0.7194,
+    "nli_ratio": 0.7842,
+    "no_out": "A can fill B in 6 hours & C can drain it in 9 hours. If D are open, how long does it take to fill E?",
+    "nli_out": "A can fill B in 6 hours & C can drain it in 9 hours. If both pipes are open, how long does it take to fill D?"
+  },
+  {
+    "id": 87,
+    "chars": 89,
+    "no_ratio": 0.764,
+    "nli_ratio": 0.764,
+    "no_out": "B is old as A. In 5 years, their ages will sum to 55. How old is A ?",
+    "nli_out": "B is old as A. In 5 years, their ages will sum to 55. How old is A ?"
+  },
+  {
+    "id": 88,
+    "chars": 114,
+    "no_ratio": 0.8333,
+    "nli_ratio": 0.8596,
+    "no_out": "A contains 30 liters of a 20% salt solution. How much pure water must be added to make B 15% C?",
+    "nli_out": "A contains 30 liters of a 20% salt solution. How much pure water must be added to make B 15% salt?"
+  },
+  {
+    "id": 89,
+    "chars": 130,
+    "no_ratio": 0.7615,
+    "nli_ratio": 0.7615,
+    "no_out": "1 painter can paint A in 6 hours & B can paint it in 4 hours. Working , how long will it take them?",
+    "nli_out": "1 painter can paint A in 6 hours & B can paint it in 4 hours. Working , how long will it take them?"
+  },
+  {
+    "id": 90,
+    "chars": 174,
+    "no_ratio": 0.7529,
+    "nli_ratio": 0.8621,
+    "no_out": "A leaves B at 60 miles per hour. 1 hour a 2nd train leaves at 80 miles per hour on C. How long until the 2nd train catches the 1st?",
+    "nli_out": "A train leaves A at 60 miles per hour. 1 hour a 2nd train leaves at 80 miles per hour on the same track. How long until the 2nd train catches the 1st?"
+  },
+  {
+    "id": 91,
+    "chars": 113,
+    "no_ratio": 0.7611,
+    "nli_ratio": 0.7611,
+    "no_out": "A 12-liter mixture is 30% alcohol. How many liters of A must be added to make B 40% C?",
+    "nli_out": "A 12-liter mixture is 30% alcohol. How many liters of A must be added to make B 40% C?"
+  },
+  {
+    "id": 92,
+    "chars": 111,
+    "no_ratio": 0.6036,
+    "nli_ratio": 0.8649,
+    "no_out": "The sum of B of C & his son is 50. D is 4 x old as A. How old is A?",
+    "nli_out": "The sum of the ages of a father & his son is 50. The father is 4 x old as A. How old is the son?"
+  },
+  {
+    "id": 93,
+    "chars": 117,
+    "no_ratio": 0.641,
+    "nli_ratio": 0.7521,
+    "no_out": "2 pumps can fill A in 3 hours. 1 pump takes 5 hours. How long does B take ?",
+    "nli_out": "2 pumps can fill A in 3 hours. 1 pump takes 5 hours. How long does the other pump take ?"
+  },
+  {
+    "id": 94,
+    "chars": 146,
+    "no_ratio": 0.6301,
+    "nli_ratio": 0.9384,
+    "no_out": "B mixes 5 kilograms of $8 per A with 3 kilograms of $12 per A. What is the price per C of D?",
+    "nli_out": "A mixes 5 kilograms of $8 per kilogram coffee with 3 kilograms of $12 per kilogram coffee. What is the price per kilogram of the mixture?"
+  },
+  {
+    "id": 95,
+    "chars": 89,
+    "no_ratio": 0.6742,
+    "nli_ratio": 0.6742,
+    "no_out": "5 years , A was old as B. C A is 30 years old. How old is B?",
+    "nli_out": "5 years , A was old as B. C A is 30 years old. How old is B?"
+  },
+  {
+    "id": 96,
+    "chars": 47,
+    "no_ratio": 0.8511,
+    "nli_ratio": 0.8511,
+    "no_out": "Simplify 3 squared x 3 to the 4th power.",
+    "nli_out": "Simplify 3 squared x 3 to the 4th power."
+  },
+  {
+    "id": 97,
+    "chars": 31,
+    "no_ratio": 0.5484,
+    "nli_ratio": 1.0,
+    "no_out": "What is A of 144?",
+    "nli_out": "What is the square root of 144?"
+  },
+  {
+    "id": 98,
+    "chars": 82,
+    "no_ratio": 0.561,
+    "nli_ratio": 0.8537,
+    "no_out": "A is tossed 3 x. What is B of getting 2 heads?",
+    "nli_out": "A fair coin is tossed 3 x. What is the probability of getting 2 heads?"
+  },
+  {
+    "id": 99,
+    "chars": 47,
+    "no_ratio": 0.4468,
+    "nli_ratio": 0.8298,
+    "no_out": "What is A of 12 & 18?",
+    "nli_out": "What is the common multiple of 12 & 18?"
+  },
+  {
+    "id": 100,
+    "chars": 42,
+    "no_ratio": 0.8095,
+    "nli_ratio": 1.0,
+    "no_out": "Simplify 2 cubed raised to A of 2.",
+    "nli_out": "Simplify 2 cubed raised to the power of 2."
+  }
+]

@@ -5,12 +5,13 @@ Each encoding layer owns its own dictionary (hash table), giving O(1) lookups:
     1. LogicalLayer   - number words -> digits, conjunctions -> symbols
     2. TargetLayer    - pick *noun chunks* (spaCy `noun_chunks`) to encode:
                         a chunk is kept verbatim when it carries a number/
-                        percent/currency, contains an arithmetic keyword
-                        (discount, cost, price, ...), or the zero-shot NLI
-                        layer (DistilBERT-MNLI, see domain.py) judges its head
-                        noun domain-relevant.  Everything else -- proper-noun
-                        chunks always, plus the NLI-irrelevant remainder --
-                        becomes one pseudo-Huffman symbol.
+                        percent/currency, overlaps a quantity-family NER span,
+                        contains an arithmetic keyword (discount, cost, price,
+                        ...), or the zero-shot NLI layer (DistilBERT-MNLI, see
+                        domain.py) judges its head noun domain-relevant.
+                        Everything else -- proper-noun chunks always, plus the
+                        NLI-irrelevant remainder -- becomes one pseudo-Huffman
+                        symbol.
     3. PruningLayer   - grammar-aware filtering (dependency tree pruning):
                         drop adverbs (negations are preserved) and, optionally,
                         determiners
@@ -43,6 +44,21 @@ from .logical import (
 # Nouns spaCy mis-tags (e.g. "back" in "back to school") that are not real
 # entities and must never be encoded into a letter.
 NON_ENCODABLE_NOUNS = {"back"}
+
+# spaCy NER labels whose spans mark a quantity/amount/date/timestamp.  Any
+# noun chunk overlapping such a span is kept verbatim: a measurement unit
+# ("hour", "miles", "feet") embedded in a tagged phrase like "60 miles per
+# hour" would otherwise leak into the encoder even though no NUM sits in the
+# same chunk.
+QUANTITY_ENTITY_LABELS = {
+    "MONEY",
+    "PERCENT",
+    "QUANTITY",
+    "TIME",
+    "DATE",
+    "CARDINAL",
+    "ORDINAL",
+}
 
 
 @dataclass
@@ -217,6 +233,9 @@ class Compressor:
         A chunk is *kept* verbatim when it:
           - overlaps a logical replacement, or contains a number, symbol,
             pronoun or non-alpha token (digits/percent/currency must survive),
+          - overlaps a quantity-family NER span (MONEY/PERCENT/QUANTITY/
+            TIME/DATE/CARDINAL/ORDINAL -- protects measurement units inside
+            phrases like "60 miles per hour"),
           - contains an arithmetic keyword or predesignated lemma,
           - is a spaCy misparse (e.g. "back" in "back to school"), or
           - the zero-shot domain layer (if enabled) judges its head relevant.
@@ -227,14 +246,22 @@ class Compressor:
         encoded: list[Span] = []
         seen: set[int] = set()
         chunk_tokens: set[int] = set()
+        quantity_tokens = self._quantity_entity_tokens(doc)
         for chunk in doc.noun_chunks:
             toks = [t for t in chunk if not t.is_space]
             chunk_tokens.update(t.i for t in toks)
             if not toks:
                 continue
+            if toks[0].text.lower() == "how":
+                # interrogative noun phrase ("How many apples") -- spaCy
+                # swallows "How" into the chunk; encoding it destroys the
+                # question.
+                continue
             if any(t.i in logical for t in toks):
                 continue
             if any(not t.is_alpha or t.pos_ in {"NUM", "SYM", "PRON"} for t in toks):
+                continue
+            if any(t.i in quantity_tokens for t in toks):
                 continue
             if any(
                 t.lemma_.lower() in self.keep_nouns
@@ -261,11 +288,23 @@ class Compressor:
                 continue
             if tok.lemma_.lower() in NON_ENCODABLE_NOUNS:
                 continue
+            if tok.i in quantity_tokens:
+                continue
             if self.domain is not None and self._token_relevant(tok):
                 continue
             encoded.append(doc[tok.i : tok.i + 1])
             seen.add(tok.i)
         return encoded
+
+    @staticmethod
+    def _quantity_entity_tokens(doc) -> set[int]:
+        """Token indices covered by quantity-family NER spans."""
+        return {
+            t.i
+            for ent in doc.ents
+            if ent.label_ in QUANTITY_ENTITY_LABELS
+            for t in ent
+        }
 
     def _chunk_relevant(self, chunk: Span) -> bool:
         """True when the zero-shot domain layer keeps `chunk` verbatim.
@@ -329,6 +368,8 @@ class Compressor:
                 continue
             if self.prune_adverbs and tok.pos_ == "ADV":
                 if self.keep_negation_adverbs and self._is_negation(tok):
+                    continue
+                if self._is_question_measure(tok):
                     continue
                 pruned.add(tok.i)
                 continue
@@ -452,6 +493,13 @@ class Compressor:
         if tok.dep_ == "neg":
             return True
         return tok.text.lower() in NEGATION_ADVERBS or tok.lemma_.lower() in NEGATION_ADVERBS
+
+    @staticmethod
+    def _is_question_measure(tok) -> bool:
+        """Measure adverb in a "How <far|long|fast> ...?" question (e.g. "How
+        far does it travel?").  spaCy parses "How" as a child of the adverb;
+        dropping it would destroy the question."""
+        return any(c.text.lower() == "how" for c in tok.children)
 
     @staticmethod
     def _near_number(tok) -> bool:

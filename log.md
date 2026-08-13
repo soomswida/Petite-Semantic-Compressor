@@ -5,6 +5,76 @@ compressor. Reverse-chronological; each entry: problem → root cause → fix.
 
 ---
 
+## 2026-08-13 — Making the aggressive "No NLI" pass safe: expanded allowlist + NER safety net
+
+**Goal.** The No-NLI policy encodes every chunk the deterministic rules don't
+protect. For word problems that was unsafe: `average speed` → a letter,
+`perimeter of a rectangle` → `A of B`, `duration of the trip` → `B of C`.
+Expand the safety net so the aggressive pass is reliable.
+
+### Challenge 1 — Word-identity keywords can't see context
+
+**Problem.** A keyword allowlist protects *abstract* arithmetic nouns
+(`speed`, `perimeter`, `duration`), but measurement units inside quantity
+phrases leaked anyway: `60 miles per hour` → `60 miles per C` because `hour`
+was encoded while no `NUM` sat in its chunk.
+
+**Fix.** Two-part deterministic safety net:
+- **Expanded `ARITHMETIC_KEYWORDS`** (`logical.py`) grouped into money,
+  quantity/measurement, arithmetic relations, and geometric measures
+  (shape labels like `rectangle` deliberately excluded — recoverable from
+  context).
+- **NER overlap** (`_quantity_entity_tokens`, `compressor.py`): any chunk
+  overlapping a spaCy quantity-family entity (`MONEY/PERCENT/QUANTITY/TIME/
+  DATE/CARDINAL/ORDINAL`) is kept, protecting `hour`/`miles`/`feet` inside
+  tagged spans like `60 miles per hour`. spaCy already runs NER — zero cost.
+
+### Challenge 2 — Domain-dense text became near-incompressible
+
+**Problem.** With the bigger allowlist, `The perimeter of a rectangle is 24
+feet and its area is 35 square feet.` and `The total bill including tax came
+to $48.50.` compress almost nothing (ratio 0.83–1.0).
+
+**Fix.** Recognized this as *correct-by-design*, not over-keeping: when nearly
+every noun is arithmetic there is nothing safe to drop. The regression harness
+enforces a ratio ceiling (0.85) only on *entity-rich* examples (flute,
+perimeter, train); domain-dense examples (car, bill) assert survivors only.
+With NLI active, `rectangle` is legitimately kept too, so no ceiling there.
+
+### Challenge 3 — Pruning destroyed question words
+
+**Problem.** `How far does it travel?` → `How does it travel?`: the pruning
+layer dropped the adverb `far`. Exposed while adding the `car` regression.
+
+**Root cause.** The prune-all-adverbs rule treated measure adverbs like
+`originally` — but `far`/`long`/`fast` are semantically essential in "How
+<measure> …?" questions. spaCy parses `How` as a child (`advmod`) of the
+adverb.
+
+**Fix.** `_is_question_measure` (`compressor.py`): an adverb with a `how`
+child survives pruning. `How far does it travel?` now round-trips intact.
+
+A sibling bug surfaced in the same family: spaCy groups `How many apples`
+into a single noun chunk *including* `How`, so the whole phrase encoded to a
+letter — `How many apples are there?` → `A are there?`. Fixed by keeping any
+chunk that begins with `how` (`_target_chunks`): interrogative noun phrases
+are never encoded.
+
+### Result
+
+| example | no-NLI ratio | survivors asserted |
+|---|---|---|
+| flute | 0.681 | discount, cost, price, sale, 15%, $306 |
+| car | 0.956 | speed, miles, hour, far |
+| perimeter | 0.831 | perimeter, area, feet |
+| train | 0.726 | duration, 3:15 pm, 5:45 pm |
+| bill | 1.000 | bill, tax, rate, $48.50, 8% |
+
+`examples/word_problem.py` runs both modes and fails on any missing survivor
+or any entity-rich ratio above 0.85.
+
+---
+
 ## 2026-08-13 — Word problems: allowlist + chunk-level encoding
 
 **Goal.** Make the compressor actually compress a math word problem (the

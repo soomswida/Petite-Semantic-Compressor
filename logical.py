@@ -85,8 +85,11 @@ _NUM_WORDS = {**_UNITS, **_TENS, **_SCALES, **_ORDINALS}
 # Nouns (lemmas) that carry the arithmetic structure of a word problem.  They
 # always survive compression verbatim: encoding "discount" or "cost" to a
 # letter destroys the problem.  The domain/NLI layer never judges these; they
-# are a deterministic allowlist.
+# are a deterministic allowlist grouped by word-problem family (money,
+# quantity/measurement, geometry).  Keep it curated -- a word-identity list
+# cannot see context, so entry cost is "always kept, even off-domain".
 ARITHMETIC_KEYWORDS = {
+    # money / pricing
     "discount",
     "cost",
     "price",
@@ -98,6 +101,45 @@ ARITHMETIC_KEYWORDS = {
     "tax",
     "interest",
     "value",
+    "bill",
+    "charge",
+    "fare",
+    "fee",
+    "profit",
+    "loss",
+    "revenue",
+    "wage",
+    "salary",
+    "refund",
+    # quantity / measurement / arithmetic relations
+    "length",
+    "width",
+    "height",
+    "depth",
+    "distance",
+    "perimeter",
+    "area",
+    "volume",
+    "capacity",
+    "weight",
+    "mass",
+    "speed",
+    "velocity",
+    "duration",
+    "average",
+    "ratio",
+    "fraction",
+    "sum",
+    "difference",
+    "product",
+    "quotient",
+    "remainder",
+    # geometry -- measured quantities, not shape labels (a shape like
+    # "rectangle" is recoverable from context and stays encodable)
+    "radius",
+    "diameter",
+    "circumference",
+    "angle",
 }
 
 # Logical connectors / operators -> symbols.  Configurable, not exhaustive.
