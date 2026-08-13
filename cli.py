@@ -11,8 +11,11 @@ from .compressor import Compressor
 def _compressor_from_args(args) -> Compressor:
     raw = getattr(args, "predesignated", "") or ""
     predesignated = [w.strip() for w in raw.split(",") if w.strip()]
+    keep_raw = getattr(args, "keep_nouns", "") or ""
+    keep_nouns = [w.strip() for w in keep_raw.split(",") if w.strip()]
     return Compressor(
         predesignated_nouns=predesignated,
+        keep_nouns=keep_nouns,
         prune_adjectives=not getattr(args, "no_prune", False),
         prune_adverbs=not getattr(args, "no_prune", False),
         keep_negation_adverbs=not getattr(args, "drop_negation_adverbs", False),
@@ -51,6 +54,9 @@ def main(argv=None) -> int:
         if name == "compress":
             p.add_argument("--predesignated", default="",
                            help="comma-separated noun lemmas never to encode")
+            p.add_argument("--keep-nouns", default="",
+                           help="comma-separated lemmas to add to the arithmetic "
+                                "keep-allowlist (never encoded)")
             p.add_argument("--no-prune", action="store_true",
                            help="disable adjective/adverb pruning")
             p.add_argument("--no-logical", action="store_true",

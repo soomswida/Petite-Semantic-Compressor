@@ -3,6 +3,8 @@
 A multi-layer, grammar-aware **semantic compression** pipeline built on spaCy.
 It shortens a prompt while trying to keep it readable to both humans and LLMs.
 Each layer owns its own dictionary (hash table), so every lookup is O(1).
+Known limitations and the With-NLI / No-NLI trade-off are documented in
+[`LIMITATIONS.md`](LIMITATIONS.md).
 
 ---
 
@@ -14,16 +16,16 @@ sequence of layers is applied:
 
 ```
 text
- └─ spaCy parse (en_core_web_sm)                  compressor.py:97
+ └─ spaCy parse (en_core_web_sm)                  compressor.py
      ├─ 1. Logical layer    number words → digits, conjunctions → symbols
-     ├─ 2. Target selection  PROPER NOUNS always; NORMAL NOUNS stay unless
-     │                      the domain classifier calls them irrelevant
-     ├─ 3. Domain layer     optional zero-shot NLI (DistilBERT-MNLI): nouns
-     │                      entailing the domain hypothesis (e.g. "function")
-     │                      are kept; the rest become encodable
-     ├─ 4. Pruning layer    drop adverbs, drop adjectives on encoded nouns,
-     │                      optionally drop determiners
-     └─ 5. Noun layer       pseudo-Huffman: encoded nouns → A, B, ..., Z, AA...
+     ├─ 2. Target selection  choose which NOUN CHUNKS to encode: kept
+     │                      verbatim when numeric/arithmetic/predesignated,
+     │                      or judged domain-relevant by the NLI layer
+     ├─ 3. Domain layer     optional zero-shot NLI (DistilBERT-MNLI): noun
+     │                      chunks entailing the domain hypothesis (e.g.
+     │                      "function") are kept; the rest become encodable
+     ├─ 4. Pruning layer    drop adverbs, optionally drop determiners
+     └─ 5. Noun layer       pseudo-Huffman: encoded noun chunks → A, B, ..., AB
 ```
 
 ### Layer 1 — Logical symbols  (`_logical_replacements`, `compressor.py:123`)
@@ -54,87 +56,117 @@ them fluently.
   (guard: `OPERATORS` in `logical.py:101`, checked in `compressor.py:165`).
 - Proper nouns are never rewritten here (`compressor.py:164`).
 
-### Layer 2 — Target selection  (`_target_nouns`, `compressor.py:186`)
+### Layer 2 — Target selection  (`_target_chunks`, `compressor.py`)
 
-Decides which words the final layer will encode:
+Decides which **noun chunks** the final layer will encode. A chunk is kept
+verbatim when it:
 
-- **Proper nouns are always encoded** (`Alice`, `Costco` → `A`, `B`). They
-  rarely carry logic that matters for problem solving (names of
-  people/places/products).
-- **Common nouns are encoded only when the domain classifier says so**
-  (Layer 3). With no classifier enabled they are conservatively preserved.
-- Pronouns, predesignated nouns, logical words and number words are left alone.
+- contains a **number, percent, currency or pronoun** (digits must survive),
+- contains an **arithmetic keyword** (`discount`, `cost`, `price`, `sale`,
+  `percent`, ... — the deterministic allowlist `ARITHMETIC_KEYWORDS` in
+  `logical.py`, extended with `--keep-nouns`),
+- contains a **predesignated** lemma (`--predesignated`),
+- is a spaCy misparse such as `back` in "back to school", or
+- the **domain layer** (Layer 3) judges its head noun domain-relevant.
 
-### Layer 3 — Domain relevance  (`_domain_relevant_nouns`, `compressor.py:214`, `domain.py`)
+Everything else is returned as an encodable chunk — proper-noun chunks
+(`Julie`) always, the NLI-irrelevant remainder otherwise. Chunk-less `NOUN`
+tokens fall back to 1-token chunks. Encoding **whole chunks** rather than
+individual tokens is what keeps phrases like "back to school sale" intact
+instead of shredding them into `E to A F`.
 
-An **optional** zero-shot layer that distinguishes domain-relevant nouns (e.g.
-`function`, `matrix` — preserve!) from generic ones (e.g. `apple`, `basket` —
+### Layer 3 — Domain relevance  (`_chunk_relevant` / `_marked_chunk_window`, `compressor.py`, `domain.py`)
+
+An **optional** zero-shot layer that distinguishes domain-relevant chunks (e.g.
+`function`, `matrix` — preserve!) from generic ones (e.g. `basket` —
 encodable). It is the HuggingFace `zero-shot-classification` pipeline on an
 **MNLI cross-encoder** (DistilBERT fine-tuned on MNLI,
 `typeform/distilbert-base-uncased-mnli`): no fine-tuning and no labeled
 dataset needed — the pretrained weights and attention do the work.
 
-- For each noun, a **context window** around it (radius 4, noun in
+- For each chunk, a **context window** around it (radius 4, chunk tokens in
   parentheses) is the premise; the domain description and an everyday anchor
   are the candidate labels:
   `candidate_labels=["mathematics", "everyday life"]` →
   `"This example is about mathematics."`
 - The pipeline scores each label via cross-attention entailment and softmax-
-  normalizes. Nouns whose domain label scores `>= --domain-threshold`
-  (default `0.5`) are preserved verbatim; the rest join the proper nouns in
-  the pseudo-Huffman layer.
-- The window (not the whole sentence) keeps the judgment focused on the noun,
-  so a math-heavy sentence does not drag `apple` into the domain.
+  normalizes. Chunks whose domain label scores `>= --domain-threshold`
+  (default `0.5`) are preserved verbatim; the rest join the encodable set.
+- The window (not the full sentence, not a bare chunk) keeps the judgment
+  focused: a full sentence drags everyday nouns into the domain, while a bare
+  chunk gives the model too little signal to separate `function` from `apple`.
+- Arithmetic keywords are decided by the **deterministic allowlist**, not NLI —
+  encoding `discount`/`cost`/`price` to a letter destroys a word problem, and
+  MNLI's topical judgment on them is noise.
 - Because relevance is *your* definition, you must supply it:
   `--domain-model` (the MNLI checkpoint) plus `--domain-hypothesis` (the
   domain phrase). This exploits pretraining + attention directly — novel
   nouns are judged by context, with no dictionary and no trained classifier.
+- **Without the flags the layer is INACTIVE** and `--report` says so loudly;
+  in that mode every non-arithmetic chunk is encoded.
 - Alternative checkpoints: `facebook/bart-large-mnli` (most robust, ~1.6GB),
   `MoritzLaurer/deberta-v3-base-zeroshot-v2`.
 
-### Layer 4 — Pruning  (`_pruned_tokens`, `compressor.py:243`)
+### Layer 4 — Pruning  (`_pruned_tokens`, `compressor.py`)
 
 Grammar-aware dependency-tree filtering of the "obvious redundancy" kind:
 
 - **Adverbs are dropped** — except negations (`not`, `never`, ...), which are
   kept for semantic safety (`NEGATION_ADVERBS`, `logical.py:104`;
   `keep_negation_adverbs` flag).
-- **Adjectives that modify an encoded noun** are dropped (checked via the
-  dependency relations `amod` / `nmod`, `compressor.py:212`). Because only
-  encoded nouns are considered, only adjectives on encoded nouns are candidates.
 - **Determiners** (`a`/`an`/`the`) are dropped **optionally** (`--drop-determiners`).
+- Adjectives modifying an encoded chunk are dropped for clarity; an encoded
+  chunk collapses to a single symbol anyway.
 
-### Layer 5 — Pseudo-Huffman encoding  (`_build_noun_map`, `compressor.py:216`)
+### Layer 5 — Pseudo-Huffman encoding  (`_build_noun_map`, `compressor.py`)
 
-The surviving nouns (proper nouns plus normal nouns the domain layer flagged as
-irrelevant) are mapped onto the shortest available capital literal. It mimics
-Huffman coding: the **most frequent** lemma gets the shortest symbol — `A`, then
-`B`, ..., `Z`, then `AA`, `AB`, ... (`build_pseudo_huffman`, `encoding.py:25`).
-The mapping is stored so decompression can reverse it.
+The surviving chunks (proper-noun chunks plus chunks the domain layer or
+allowlist left encodable) are mapped onto the shortest available capital
+literal. It mimics Huffman coding: the **most frequent** chunk key gets the
+shortest symbol — `A`, then `B`, ..., `Z`, then `AA`, `AB`, ... (`build_pseudo_huffman`, `encoding.py:25`).
+Keys are the chunk's joined lemmas, so two occurrences of the same entity
+("an instrument" twice) share one symbol. The mapping is stored so
+decompression can reverse it.
 
-### Reconstruction  (`_reconstruct`, `compressor.py:239`)
+### Reconstruction  (`_reconstruct`, `compressor.py`)
 
-Re-emits the text: dropped tokens vanish, logical tokens become symbols, target
-nouns become their letters, everything else is copied verbatim (preserving the
-original whitespace).
+Re-emits the text: encoded chunks collapse to their symbol, dropped tokens
+vanish, logical tokens become symbols, everything else is copied verbatim
+(preserving the original whitespace).
 
-### Decompression  (`decompress`, `compressor.py:266`)
+### Decompression  (`decompress`, `compressor.py`)
 
 Best-effort reverse pass using the dictionaries of the last run: symbols and
-logical markers are restored to their words, capital letters are turned back
-into the most frequent surface form. Known limitation: because codes are plain
-capital literals they can be ambiguous with real uppercase words.
+logical markers are restored to their words, standalone capital literals are
+turned back into the chunk's most frequent surface form. Known limitation:
+because codes are plain capital literals they can be ambiguous with real
+uppercase words.
 
 ### Reference example
 
 ```
 Alice bought two apples and three pears from Costco, because she needed them for the recipe.
-→ A bought 2 apples & 3 pears from B, ∵ she needed them for the recipe.
+→ A bought 2 apples & 3 pears from B, ∵ she needed them for C.
 ```
 
 (`Alice` → `A`, `Costco` → `B`, `two` → `2`, `three` → `3`, `and` → `&`,
-`because` → `∵`; common nouns `apples/pears/recipe` and the pronoun `she` are
-preserved.)
+`because` → `∵`; the numeric chunks `two apples` / `three pears` are preserved
+because digits must survive, and the generic chunk `the recipe` is encoded.)
+
+### Word-problem example
+
+```
+An instrument store gives a 10% discount to all students off the original cost of an instrument. During a back to school sale an additional 15% is taken off the discounted price. Julie, a student at the local high school, purchases a flute for $306. How much did it originally cost?
+→ (no NLI) An instrument store gives a 10% discount to A off the original cost of an instrument. During a back to school sale an additional 15% is taken off the discounted price. B, a student at C, purchases D for $306. How much did it cost?
+```
+
+The arithmetic keywords (`discount`, `cost`, `price`, `sale`, the `10%`/`15%`/
+`$306` figures) survive verbatim — they are the problem's structure. The
+entity labels (`all students`, `Julie`, `the local high school`, `a flute`)
+collapse to letters an LLM can still disambiguate from context. With the NLI
+layer active (`--domain-model ... --domain-hypothesis mathematics`) the
+scenario entities `An instrument store` / `an instrument` / `a student` are
+preserved as well, at the cost of a higher compression ratio.
 
 ---
 
@@ -216,11 +248,11 @@ uv run python
 The hypothesis is your definition of the domain — get it right and no data is
 needed. **A short, coherent phrase (ideally a single word) works best**;
 multi-word conjunctions like `"mathematics and programming"` weaken the
-entailment signal. Check the `relevant nouns` line of `--report` and adjust
+entailment signal. Check the `chunks kept` line of `--report` and adjust
 `--domain-threshold` accordingly. Because scores are relative to the
-`everyday life` anchor, borderline nouns near the threshold are expected —
-raise the threshold to preserve fewer nouns (more compression), lower it to
-preserve more.
+`everyday life` anchor, borderline chunks near the threshold are expected —
+raise the threshold to keep fewer chunks (more compression), lower it to
+keep more.
 
 ### Command reference
 
@@ -234,8 +266,9 @@ uv run prompt-compressor {compress,decompress} [INPUT] [options]   # console-scr
 | `INPUT`                         | text, a file path (`--file`), or `-` for stdin                 |
 | `--file`                        | treat `INPUT` as a file path                                    |
 | `--report`                      | print compression statistics (compress only)                   |
-| `--predesignated A,B,C`         | comma-separated lemmas never to encode                          |
-| `--no-prune`                    | disable adjective/adverb pruning                                |
+| `--predesignated A,B,C`         | comma-separated noun lemmas never to encode                          |
+| `--keep-nouns A,B,C`            | extra lemmas for the arithmetic keep-allowlist (never encoded)       |
+| `--no-prune`                    | disable adverb pruning                                                |
 | `--no-logical`                  | disable logical-symbol encoding                                 |
 | `--drop-determiners`            | drop `a` / `an` / `the`                                         |
 | `--drop-negation-adverbs`       | erase negation adverbs (`not`, `never`, ...)                    |
@@ -248,8 +281,13 @@ uv run prompt-compressor {compress,decompress} [INPUT] [options]   # console-scr
 | field             | meaning                                              |
 |-------------------|------------------------------------------------------|
 | `tokens`          | spaCy token / word counts                            |
-| `encoded nouns`   | nouns encoded, out of total nouns+proper nouns       |
-| `relevant nouns`  | normal nouns preserved by the domain layer           |
+| `noun chunks`     | noun chunks encoded, out of total chunk spans        |
+| `chunks kept`     | chunks preserved (arithmetic allowlist / NLI / numeric) |
+| `pruned tokens`   | tokens removed by the pruning layer                  |
+| `logical replaced`| symbols substituted by the logical layer             |
+| `chars`           | original -> compressed character counts               |
+| `ratio`           | compressed length / original length                  |
+| `domain layer`    | `ACTIVE` (with hypothesis + threshold) or `INACTIVE` warning |
 | `pruned tokens`   | tokens removed by the pruning layer                  |
 | `logical replaced`| symbols substituted by the logical layer             |
 | `chars`           | original -> compressed character counts               |
@@ -262,12 +300,14 @@ uv run prompt-compressor {compress,decompress} [INPUT] [options]   # console-scr
 | file          | role                                                        |
 |---------------|-------------------------------------------------------------|
 | `compressor.py`| the pipeline: `Compressor`, all layers, (de)compression      |
-| `logical.py`   | number-word parsing and the logical-symbol tables            |
+| `logical.py`   | number-word parsing, the logical-symbol tables, and the arithmetic keyword allowlist |
 | `encoding.py`  | pseudo-Huffman symbol generator                              |
 | `domain.py`    | zero-shot NLI noun-relevance layer (DistilBERT-MNLI cross-encoder) |
 | `cli.py`       | argparse front-end (`compress` / `decompress` subcommands)  |
 | `__main__.py`  | makes `python -m baseline` work                              |
+| `examples/word_problem.py` | end-to-end smoke check that arithmetic keywords survive |
 | `requirements.txt` | optional pip/conda fallback (`-e .`, deps from pyproject) |
 | `pyproject.toml`| uv project metadata, dependencies, `prompt-compressor` script |
 | `uv.lock`      | pinned, reproducible dependency lockfile (generated by uv)  |
+| `LIMITATIONS.md` | known limitations, the arithmetic-chunk trade-off, and the With-NLI / No-NLI comparison |
 | `README.md`    | this manual                                                |

@@ -5,6 +5,72 @@ compressor. Reverse-chronological; each entry: problem → root cause → fix.
 
 ---
 
+## 2026-08-13 — Word problems: allowlist + chunk-level encoding
+
+**Goal.** Make the compressor actually compress a math word problem (the
+"instrument store / 10% discount / flute for $306" case) instead of leaving
+every common noun untouched, while never discarding the arithmetic structure.
+
+### Challenge 1 — The domain layer was inert unless flags were passed
+
+**Problem.** Running the CLI plainly (`python -m baseline compress "…"`)
+encoded only proper nouns; all common nouns survived, ratio ~0.95. The NLI
+unit only activates with `--domain-model` + `--domain-hypothesis`, so the
+"zero-shot unit" was silent by default.
+
+**Fix.** `report()` now prints a loud `domain layer : INACTIVE` line when the
+unit is off, so the behavior is self-evident. (Activation is still opt-in.)
+
+### Challenge 2 — Topical NLI can't decide what a word problem needs kept
+
+**Problem.** "Is this noun about mathematics?" is the wrong question: in a
+word problem *every* noun is topical. At threshold 0.3 nothing was encoded,
+at 0.7 everything was — including `original cost` and `discounted price`,
+destroying the problem. There was no threshold that kept the arithmetic words
+and encoded the entity labels.
+
+**Fix.** Introduce a deterministic keep-allowlist, `ARITHMETIC_KEYWORDS`
+(`discount`, `cost`, `price`, `sale`, `percent`, ...) in `logical.py`
+(extensible via `--keep-nouns`). These lemmas are never judged by NLI and
+never encoded. The NLI is demoted to the *ambiguous remainder* of chunks,
+where it is reliable (e.g. `function`/`matrix` vs `basket`).
+
+### Challenge 3 — Token-level encoding shredded noun phrases
+
+**Problem.** "back to school sale" became `E to A F`: spaCy tags `back` as
+`NOUN`, and the codec worked per-token, never per phrase.
+
+**Fix.** The target layer now operates on spaCy **`noun_chunks`**:
+- a chunk is kept when it contains a number/percent/currency/pronoun,
+  an arithmetic keyword, a predesignated lemma, or a misparse (`back`);
+- proper-noun chunks always encode; otherwise the NLI layer decides;
+- chunk-less `NOUN` tokens fall back to 1-token chunks.
+
+`_build_noun_map`/`_reconstruct` were rewritten to map whole chunks onto
+symbols (`An instrument store` → `A`). The NLI premise also moved from a
+radius-4 token slice to a **chunk-centered** window: a bare chunk gave too
+little signal (function/matrix/apples all kept), the old single-noun window
+was too noisy.
+
+### Challenge 4 — Decompression mangled sentence-initial capitals
+
+**Problem.** The reverse regex `[A-Z]{1,6}` matched the leading `An` of a
+sentence, turning it into `all studentsn`.
+
+**Fix.** Symbols are always emitted as standalone tokens, so the regex now
+requires isolated capital runs (`(?<![A-Za-z])[A-Z]{1,6}(?![A-Za-z])`) — a
+bare `A` is restored, the leading `An` is left alone.
+
+### Result
+
+Flute problem (no NLI): `An instrument store gives a 10% discount to A off
+the original cost of an instrument. … B, a student at C, purchases D for
+$306. …` — arithmetic keywords and figures survive, ratio ~0.68 (was ~0.95).
+With NLI: `An instrument store` / `an instrument` / `a student` additionally
+kept, ratio ~0.82.
+
+---
+
 ## 2026-08-13 — Domain layer: zero-shot NLI (DistilBERT-MNLI)
 
 **Goal.** Replace the fine-tuned 2-label classifier with a zero-shot approach

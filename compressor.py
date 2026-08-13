@@ -3,14 +3,18 @@
 Each encoding layer owns its own dictionary (hash table), giving O(1) lookups:
 
     1. LogicalLayer   - number words -> digits, conjunctions -> symbols
-    2. PruningLayer   - grammar-aware filtering (dependency tree pruning):
-                        drop adjectives that modify encoded nouns and drop
-                        adverbs (negations are preserved for safety)
-    3. DomainLayer    - optional: zero-shot NLI cross-encoder (DistilBERT-MNLI)
-                        keeps nouns that entail the domain hypothesis (e.g.
-                        "function") verbatim (see domain.py)
-    4. NounLayer      - pseudo-Huffman: proper nouns + irrelevant normal
-                        nouns -> A, B, ..., AB
+    2. TargetLayer    - pick *noun chunks* (spaCy `noun_chunks`) to encode:
+                        a chunk is kept verbatim when it carries a number/
+                        percent/currency, contains an arithmetic keyword
+                        (discount, cost, price, ...), or the zero-shot NLI
+                        layer (DistilBERT-MNLI, see domain.py) judges its head
+                        noun domain-relevant.  Everything else -- proper-noun
+                        chunks always, plus the NLI-irrelevant remainder --
+                        becomes one pseudo-Huffman symbol.
+    3. PruningLayer   - grammar-aware filtering (dependency tree pruning):
+                        drop adverbs (negations are preserved) and, optionally,
+                        determiners
+    4. NounLayer      - pseudo-Huffman: noun chunks -> A, B, ..., AB
 
 The order follows specification.md: obvious redundancy first (rules that need
 verification), then the final pseudo-Huffman coding layer.
@@ -24,9 +28,11 @@ from dataclasses import dataclass, field
 from typing import Iterable
 
 import spacy
+from spacy.tokens import Span
 
 from .encoding import build_pseudo_huffman
 from .logical import (
+    ARITHMETIC_KEYWORDS,
     LOGICAL_MAP,
     NEGATION_ADVERBS,
     OPERATORS,
@@ -34,7 +40,9 @@ from .logical import (
     number_run_value,
 )
 
-NOUN_POS = {"NOUN", "PROPN"}
+# Nouns spaCy mis-tags (e.g. "back" in "back to school") that are not real
+# entities and must never be encoded into a letter.
+NON_ENCODABLE_NOUNS = {"back"}
 
 
 @dataclass
@@ -80,6 +88,7 @@ class Compressor:
         keep_negation_adverbs: bool = True,
         keep_determiners: bool = True,
         encode_logical: bool = True,
+        keep_nouns: Iterable[str] = (),
         domain_model: str | None = None,
         domain_hypothesis: str | None = None,
         domain_threshold: float = 0.5,
@@ -90,6 +99,8 @@ class Compressor:
         self.keep_negation_adverbs = keep_negation_adverbs
         self.keep_determiners = keep_determiners
         self.encode_logical = encode_logical
+        # Arithmetic keywords always survive; user additions extend them.
+        self.keep_nouns = ARITHMETIC_KEYWORDS | {k.lower() for k in keep_nouns}
         self.domain = None
         if domain_model:
             from .domain import ZeroShotNLIClassifier
@@ -114,21 +125,34 @@ class Compressor:
         self._stats = {}
 
         logical = self._logical_replacements(doc)
-        targets = self._target_nouns(doc, logical)
-        pruned = self._pruned_tokens(doc, targets, logical)
-        noun_map = self._build_noun_map(doc, targets, pruned, logical)
+        encoded = self._target_chunks(doc, logical)
+        encoded_tokens = {t.i for chunk in encoded for t in chunk}
+        pruned = self._pruned_tokens(doc, encoded_tokens, logical)
+        noun_map = self._build_noun_map(encoded)
+
+        chunk_list = list(doc.noun_chunks)
+        span_tokens: set[int] = set()
+        for chunk in chunk_list:
+            span_tokens.update(t.i for t in chunk if not t.is_space)
+        uncovered = [
+            t
+            for t in doc
+            if t.is_alpha and t.pos_ == "NOUN" and t.i not in span_tokens
+        ]
+        chunks_total = len(chunk_list) + len(uncovered)
 
         self._stats.update({
             "doc_tokens": len(doc),
             "word_tokens": sum(1 for t in doc if not t.is_space),
-            "nouns_encoded": len(noun_map),
-            "nouns_total": sum(1 for t in doc if t.pos_ in NOUN_POS),
+            "chunks_total": chunks_total,
+            "chunks_encoded": len(encoded),
+            "chunks_kept": chunks_total - len(encoded),
             "pruned": len(pruned),
             "logical_replaced": sum(1 for v in logical.values() if v),
             "orig_chars": len(text),
         })
 
-        out = self._reconstruct(doc, pruned, logical, noun_map)
+        out = self._reconstruct(doc, pruned, logical, encoded, noun_map)
         self._stats["compressed_chars"] = len(out)
         self._stats["ratio"] = len(out) / max(1, len(text))
         return out
@@ -187,47 +211,92 @@ class Compressor:
             i += 1
         return replacements
 
-    def _target_nouns(self, doc, logical: dict[int, str]) -> set[int]:
-        """Layer (3) candidates.
+    def _target_chunks(self, doc, logical: dict[int, str]) -> list[Span]:
+        """Layer (2) candidates: the noun chunks to pseudo-Huffman encode.
 
-        Proper nouns are always encoded.  Normal nouns are encoded only when
-        the zero-shot domain layer (if enabled) judges them irrelevant;
-        relevant nouns (e.g. "function") are preserved verbatim.
+        A chunk is *kept* verbatim when it:
+          - overlaps a logical replacement, or contains a number, symbol,
+            pronoun or non-alpha token (digits/percent/currency must survive),
+          - contains an arithmetic keyword or predesignated lemma,
+          - is a spaCy misparse (e.g. "back" in "back to school"), or
+          - the zero-shot domain layer (if enabled) judges its head relevant.
+        Proper-noun chunks are always encoded; the rest is left to the NLI
+        layer when enabled, and encoded otherwise.  Noun tokens spaCy did not
+        group into a chunk fall back to 1-token chunks.
         """
-        proper: set[int] = set()
-        nouns: set[int] = set()
+        encoded: list[Span] = []
+        seen: set[int] = set()
+        chunk_tokens: set[int] = set()
+        for chunk in doc.noun_chunks:
+            toks = [t for t in chunk if not t.is_space]
+            chunk_tokens.update(t.i for t in toks)
+            if not toks:
+                continue
+            if any(t.i in logical for t in toks):
+                continue
+            if any(not t.is_alpha or t.pos_ in {"NUM", "SYM", "PRON"} for t in toks):
+                continue
+            if any(
+                t.lemma_.lower() in self.keep_nouns
+                or t.lemma_.lower() in self.noun_layer.predesignated
+                for t in toks
+            ):
+                continue
+            if chunk.root.lemma_.lower() in NON_ENCODABLE_NOUNS:
+                continue
+            if chunk.root.pos_ != "PROPN" and self._chunk_relevant(chunk):
+                continue
+            encoded.append(chunk)
+            seen.update(t.i for t in toks)
+
         for tok in doc:
-            if tok.is_space or tok.is_punct or not tok.is_alpha:
+            if tok.i in seen or tok.i in chunk_tokens or not tok.is_alpha:
                 continue
-            if tok.pos_ not in NOUN_POS:
+            if tok.pos_ != "NOUN" or tok.i in logical:
                 continue
-            if tok.i in logical:
+            if (
+                tok.lemma_.lower() in self.keep_nouns
+                or tok.lemma_.lower() in self.noun_layer.predesignated
+            ):
                 continue
-            if tok.text.lower() in LOGICAL_MAP or is_number_word(tok.text):
+            if tok.lemma_.lower() in NON_ENCODABLE_NOUNS:
                 continue
-            if tok.lemma_.lower() in self.noun_layer.predesignated:
+            if self.domain is not None and self._token_relevant(tok):
                 continue
-            if tok.pos_ == "PROPN":
-                proper.add(tok.i)
-            else:
-                nouns.add(tok.i)
+            encoded.append(doc[tok.i : tok.i + 1])
+            seen.add(tok.i)
+        return encoded
 
-        relevant = self._domain_relevant_nouns(doc, nouns)
-        self._stats["nouns_relevant"] = len(relevant)
-        return proper | (nouns - relevant)
+    def _chunk_relevant(self, chunk: Span) -> bool:
+        """True when the zero-shot domain layer keeps `chunk` verbatim.
 
-    def _domain_relevant_nouns(self, doc, noun_candidates: set[int]) -> set[int]:
-        """Noun token indices to preserve.  With no classifier, every normal
-        noun is conservatively preserved; with one, only nouns predicted
-        domain-relevant."""
-        nouns = [t for t in doc if t.i in noun_candidates and t.pos_ == "NOUN"]
+        The premise is a context window around the chunk with the chunk in
+        parentheses, so the judgment stays focused (a full sentence drags
+        everyday nouns into the domain; a bare chunk gives too little signal).
+        """
         if self.domain is None:
-            return {t.i for t in nouns}
-        if not nouns:
-            return set()
-        marked = [self._marked_window(t) for t in nouns]
-        flags = self.domain.is_relevant(marked)
-        return {t.i for t, keep in zip(nouns, flags) if keep}
+            return False
+        return self.domain.is_relevant([self._marked_chunk_window(chunk)])[0]
+
+    def _marked_chunk_window(self, chunk: Span, radius: int = 4) -> str:
+        """Context window around `chunk` with its tokens in parentheses."""
+        toks = [t for t in chunk.sent if not t.is_space]
+        positions = [
+            i for i, t in enumerate(toks) if chunk.start <= t.i < chunk.end
+        ]
+        lo = max(0, positions[0] - radius)
+        hi = min(len(toks), positions[-1] + radius + 1)
+        target = set(range(chunk.start, chunk.end))
+        return " ".join(
+            f"({t.text})" if t.i in target else t.text
+            for t in toks[lo:hi]
+        )
+
+    def _token_relevant(self, tok) -> bool:
+        """Chunk-less noun fallback: same judgment on a context window."""
+        if self.domain is None:
+            return False
+        return self.domain.is_relevant([self._marked_window(tok)])[0]
 
     @staticmethod
     def _marked_window(tok, radius: int = 4) -> str:
@@ -243,16 +312,18 @@ class Compressor:
             f"({t.text})" if t is tok else t.text for t in toks[lo:hi]
         )
 
-    def _pruned_tokens(self, doc, targets: set[int], logical: dict[int, str]) -> set[int]:
+    def _pruned_tokens(self, doc, encoded_tokens: set[int], logical: dict[int, str]) -> set[int]:
         """Grammar-aware filtering (dependency tree pruning).
 
         - drop adverbs (preserving negations for semantic safety)
-        - drop adjectives that modify an encoded noun (amod / nmod)
+        - drop adjectives that modify an encoded chunk (redundant: the chunk
+          already collapses to a symbol, but kept for stats clarity)
         - optionally drop determiners
+        Tokens inside encoded chunks are skipped: the chunk replaces them.
         """
         pruned: set[int] = set()
         for tok in doc:
-            if tok.is_space or tok.is_punct:
+            if tok.is_space or tok.is_punct or tok.i in encoded_tokens:
                 continue
             if tok.i in logical:
                 continue
@@ -262,29 +333,32 @@ class Compressor:
                 pruned.add(tok.i)
                 continue
             if self.prune_adjectives and tok.pos_ == "ADJ":
-                if tok.head.i in targets and tok.dep_ in {"amod", "nmod"}:
+                if tok.head.i in encoded_tokens and tok.dep_ in {"amod", "nmod"}:
                     pruned.add(tok.i)
                     continue
             if not self.keep_determiners and tok.pos_ == "DET":
                 pruned.add(tok.i)
         return pruned
 
-    def _build_noun_map(self, doc, targets, pruned, logical) -> dict[str, str]:
-        """Fit the pseudo-Huffman dictionary on the surviving nouns."""
-        lemmas: list[str] = []
-        surfaces: dict[str, list[str]] = defaultdict(list)
-        for tok in doc:
-            if tok.i not in targets or tok.i in pruned or tok.i in logical:
-                continue
-            lemma = tok.lemma_.lower()
-            lemmas.append(lemma)
-            surfaces[lemma].append(tok.text)
+    def _build_noun_map(self, encoded_chunks: list[Span]) -> dict[str, str]:
+        """Fit the pseudo-Huffman dictionary on the encoded noun chunks.
 
-        mapping = build_pseudo_huffman(lemmas)
+        Chunks are keyed by their joined lemmas, so two occurrences of the
+        same entity ("an instrument" twice) share one symbol.  `surfaces`
+        keeps the most frequent surface form for decompression.
+        """
+        keys: list[str] = []
+        surfaces: dict[str, list[str]] = defaultdict(list)
+        for chunk in encoded_chunks:
+            key = " ".join(t.lemma_.lower() for t in chunk if not t.is_space)
+            keys.append(key)
+            surfaces[key].append(chunk.text)
+
+        mapping = build_pseudo_huffman(keys)
         self.noun_layer.dictionary = mapping
         self.noun_layer.surfaces = {
-            lemma: Counter(forms).most_common(1)[0][0]
-            for lemma, forms in surfaces.items()
+            key: Counter(forms).most_common(1)[0][0]
+            for key, forms in surfaces.items()
         }
         return mapping
 
@@ -292,27 +366,44 @@ class Compressor:
     # Reconstruction                                                     #
     # ------------------------------------------------------------------ #
 
-    def _reconstruct(self, doc, pruned, logical, noun_map) -> str:
+    def _reconstruct(
+        self,
+        doc,
+        pruned: set[int],
+        logical: dict[int, str],
+        encoded_chunks: list[Span],
+        noun_map: dict[str, str],
+    ) -> str:
         parts: list[str] = []
-        for tok in doc:
+        chunk_by_start = {chunk.start: chunk for chunk in encoded_chunks}
+        i = 0
+        n = len(doc)
+        while i < n:
+            tok = doc[i]
             if tok.is_space:
                 parts.append(tok.text)
+                i += 1
                 continue
-            if tok.i in logical:
-                rep = logical[tok.i]
+            chunk = chunk_by_start.get(i)
+            if chunk is not None:
+                key = " ".join(t.lemma_.lower() for t in chunk if not t.is_space)
+                parts.append(noun_map[key])
+                parts.append(doc[chunk.end - 1].whitespace_)
+                i = chunk.end
+                continue
+            if i in logical:
+                rep = logical[i]
                 if rep:
                     parts.append(rep)
                     parts.append(tok.whitespace_)
+                i += 1
                 continue
-            if tok.i in pruned:
-                continue
-            symbol = noun_map.get(tok.lemma_.lower())
-            if symbol:
-                parts.append(symbol)
-                parts.append(tok.whitespace_)
+            if i in pruned:
+                i += 1
                 continue
             parts.append(tok.text)
             parts.append(tok.whitespace_)
+            i += 1
         return "".join(parts)
 
     # ------------------------------------------------------------------ #
@@ -342,8 +433,13 @@ class Compressor:
             for lemma, symbol in self.noun_layer.dictionary.items()
         }
         if reverse_nouns:
+            # Symbols are always emitted as standalone whitespace-delimited
+            # tokens, so only match isolated capital runs (a bare "A", never
+            # the leading "An" of a sentence).
             out = re.sub(
-                r"[A-Z]{1,6}", lambda m: reverse_nouns.get(m.group(0), m.group(0)), out
+                r"(?<![A-Za-z])[A-Z]{1,6}(?![A-Za-z])",
+                lambda m: reverse_nouns.get(m.group(0), m.group(0)),
+                out,
             )
         return out
 
@@ -364,12 +460,24 @@ class Compressor:
 
     def report(self) -> str:
         s = self._stats
-        return (
-            f"tokens            : {s.get('word_tokens')} words / {s.get('doc_tokens')} spaCy tokens\n"
-            f"encoded nouns     : {s.get('nouns_encoded')} of {s.get('nouns_total')}\n"
-            f"relevant nouns    : {s.get('nouns_relevant', 0)} (preserved by domain layer)\n"
-            f"pruned tokens     : {s.get('pruned')}\n"
-            f"logical replaced  : {s.get('logical_replaced')}\n"
-            f"chars             : {s.get('orig_chars')} -> {s.get('compressed_chars')}\n"
-            f"ratio             : {s.get('ratio', 0):.3f}"
-        )
+        lines = [
+            f"tokens            : {s.get('word_tokens')} words / {s.get('doc_tokens')} spaCy tokens",
+            f"noun chunks       : {s.get('chunks_encoded')} of {s.get('chunks_total')} encoded",
+            f"chunks kept       : {s.get('chunks_kept')} (arithmetic/NLI/numeric)",
+            f"pruned tokens     : {s.get('pruned')}",
+            f"logical replaced  : {s.get('logical_replaced')}",
+            f"chars             : {s.get('orig_chars')} -> {s.get('compressed_chars')}",
+            f"ratio             : {s.get('ratio', 0):.3f}",
+        ]
+        if self.domain is None:
+            lines.append(
+                "domain layer      : INACTIVE (no NLI) — remaining noun chunks are "
+                "encoded; pass --domain-model + --domain-hypothesis to keep "
+                "domain-relevant nouns verbatim"
+            )
+        else:
+            lines.append(
+                f"domain layer      : ACTIVE (hyp={self.domain.hypothesis!r}, "
+                f"threshold={self.domain.threshold})"
+            )
+        return "\n".join(lines)

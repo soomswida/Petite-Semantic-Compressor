@@ -82,6 +82,24 @@ _ORDINALS = {
 
 _NUM_WORDS = {**_UNITS, **_TENS, **_SCALES, **_ORDINALS}
 
+# Nouns (lemmas) that carry the arithmetic structure of a word problem.  They
+# always survive compression verbatim: encoding "discount" or "cost" to a
+# letter destroys the problem.  The domain/NLI layer never judges these; they
+# are a deterministic allowlist.
+ARITHMETIC_KEYWORDS = {
+    "discount",
+    "cost",
+    "price",
+    "percent",
+    "sale",
+    "amount",
+    "total",
+    "rate",
+    "tax",
+    "interest",
+    "value",
+}
+
 # Logical connectors / operators -> symbols.  Configurable, not exhaustive.
 LOGICAL_MAP = {
     "and": "&",
