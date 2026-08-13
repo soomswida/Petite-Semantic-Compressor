@@ -6,3 +6,4 @@ dist/
 .venv/
 .conda/
 models/
+*.swap
