@@ -19,6 +19,7 @@ def _compressor_from_args(args) -> Compressor:
         keep_determiners=not getattr(args, "drop_determiners", False),
         encode_logical=not getattr(args, "no_logical", False),
         domain_model=getattr(args, "domain_model", "") or None,
+        domain_hypothesis=getattr(args, "domain_hypothesis", "") or None,
         domain_threshold=getattr(args, "domain_threshold", 0.5),
     )
 
@@ -59,12 +60,23 @@ def main(argv=None) -> int:
             p.add_argument("--drop-negation-adverbs", action="store_true",
                            help="erase negation adverbs (not, never, ...)")
             p.add_argument("--domain-model", default="",
-                           help="transformers model/path for domain-relevance "
-                                "noun classification (e.g. distilbert-base-uncased)")
+                           help="MNLI checkpoint for zero-shot relevance "
+                                "(default typeform/distilbert-base-uncased-mnli)")
+            p.add_argument("--domain-hypothesis", default="",
+                           help="domain description for the relevance hypothesis, "
+                                "e.g. 'mathematics and programming' (required with "
+                                "--domain-model)")
             p.add_argument("--domain-threshold", type=float, default=0.5,
-                           help="relevance probability threshold (default 0.5)")
+                           help="entailment probability threshold (default 0.5)")
 
     args = parser.parse_args(argv)
+    if (
+        args.command == "compress"
+        and args.domain_model
+        and not args.domain_hypothesis
+    ):
+        parser.error("--domain-model requires --domain-hypothesis, "
+                     "e.g. --domain-hypothesis mathematics")
     text = _read_input(args).strip()
 
     compressor = _compressor_from_args(args)

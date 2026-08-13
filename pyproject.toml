@@ -21,7 +21,6 @@ prompt-compressor = "baseline.cli:main"
 domain = [
     "transformers>=4.36,<5",
     "torch>=2.0",
-    "accelerate>=0.26",
 ]
 
 [tool.uv]

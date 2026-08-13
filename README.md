@@ -18,8 +18,9 @@ text
      ├─ 1. Logical layer    number words → digits, conjunctions → symbols
      ├─ 2. Target selection  PROPER NOUNS always; NORMAL NOUNS stay unless
      │                      the domain classifier calls them irrelevant
-     ├─ 3. Domain layer     optional DistilBERT/BERT-tiny per-noun classifier:
-     │                      domain-relevant nouns (e.g. "function") are kept
+     ├─ 3. Domain layer     optional zero-shot NLI (DistilBERT-MNLI): nouns
+     │                      entailing the domain hypothesis (e.g. "function")
+     │                      are kept; the rest become encodable
      ├─ 4. Pruning layer    drop adverbs, drop adjectives on encoded nouns,
      │                      optionally drop determiners
      └─ 5. Noun layer       pseudo-Huffman: encoded nouns → A, B, ..., Z, AA...
@@ -64,25 +65,34 @@ Decides which words the final layer will encode:
   (Layer 3). With no classifier enabled they are conservatively preserved.
 - Pronouns, predesignated nouns, logical words and number words are left alone.
 
-### Layer 3 — Domain relevance  (`_domain_relevant_nouns`, `compressor.py:211`, `domain.py`)
+### Layer 3 — Domain relevance  (`_domain_relevant_nouns`, `compressor.py:214`, `domain.py`)
 
-An **optional** transformer classifier that distinguishes domain-relevant nouns
-(e.g. `function`, `matrix` — preserve!) from generic ones (e.g. `apple`,
-`basket` — encodable). Default model: **`distilbert-base-uncased`**
-(`--domain-model prajjwal1/bert-tiny` switches to BERT-tiny).
+An **optional** zero-shot layer that distinguishes domain-relevant nouns (e.g.
+`function`, `matrix` — preserve!) from generic ones (e.g. `apple`, `basket` —
+encodable). It is the HuggingFace `zero-shot-classification` pipeline on an
+**MNLI cross-encoder** (DistilBERT fine-tuned on MNLI,
+`typeform/distilbert-base-uncased-mnli`): no fine-tuning and no labeled
+dataset needed — the pretrained weights and attention do the work.
 
-- The target noun is wrapped in parentheses inside its own sentence and fed to a
-  2-label sequence classifier, one noun at a time:
-  `"The (function) returns a matrix"` → relevant (label 1).
-- Nouns with `p(relevant) >= --domain-threshold` (default `0.5`) are preserved
-  verbatim; the rest join the proper nouns in the pseudo-Huffman layer.
-- DistilBERT is recommended over BERT-tiny: distinguishing domain meaning is a
-  subtle semantic task, and a wrongly-*encoded* domain noun destroys meaning —
-  the one thing this compressor must not do. DistilBERT is also only available
-  when the model is **fine-tuned** (see "Training the domain classifier" below);
-  the base checkpoint yields arbitrary predictions.
+- For each noun, a **context window** around it (radius 4, noun in
+  parentheses) is the premise; the domain description and an everyday anchor
+  are the candidate labels:
+  `candidate_labels=["mathematics", "everyday life"]` →
+  `"This example is about mathematics."`
+- The pipeline scores each label via cross-attention entailment and softmax-
+  normalizes. Nouns whose domain label scores `>= --domain-threshold`
+  (default `0.5`) are preserved verbatim; the rest join the proper nouns in
+  the pseudo-Huffman layer.
+- The window (not the whole sentence) keeps the judgment focused on the noun,
+  so a math-heavy sentence does not drag `apple` into the domain.
+- Because relevance is *your* definition, you must supply it:
+  `--domain-model` (the MNLI checkpoint) plus `--domain-hypothesis` (the
+  domain phrase). This exploits pretraining + attention directly — novel
+  nouns are judged by context, with no dictionary and no trained classifier.
+- Alternative checkpoints: `facebook/bart-large-mnli` (most robust, ~1.6GB),
+  `MoritzLaurer/deberta-v3-base-zeroshot-v2`.
 
-### Layer 4 — Pruning  (`_pruned_tokens`, `compressor.py:228`)
+### Layer 4 — Pruning  (`_pruned_tokens`, `compressor.py:243`)
 
 Grammar-aware dependency-tree filtering of the "obvious redundancy" kind:
 
@@ -174,12 +184,16 @@ uv run python -m baseline compress "Alice bought two apples and three pears from
 # Same, via the installed console script
 uv run prompt-compressor compress "Alice bought two apples and three pears from Costco, because she needed them for the recipe."
 
-# Enable the domain-relevance classifier (requires: uv sync --extra domain)
-uv run --extra domain python -m baseline compress "text..." --domain-model distilbert-base-uncased
+# Enable the zero-shot domain layer (requires: uv sync --extra domain)
+uv run --extra domain python -m baseline compress "text..." \
+    --domain-model typeform/distilbert-base-uncased-mnli \
+    --domain-hypothesis mathematics
 
-# ...or a fine-tuned checkpoint / BERT-tiny
-uv run --extra domain python -m baseline compress "text..." --domain-model models/domain
-uv run --extra domain python -m baseline compress "text..." --domain-model prajjwal1/bert-tiny --domain-threshold 0.6
+# ...with a tuned threshold / different MNLI checkpoint
+uv run --extra domain python -m baseline compress "text..." \
+    --domain-hypothesis mathematics --domain-threshold 0.6
+uv run --extra domain python -m baseline compress "text..." \
+    --domain-model facebook/bart-large-mnli --domain-hypothesis finance
 
 # With a statistics report
 uv run python -m baseline compress "text..." --report
@@ -197,28 +211,16 @@ uv run python -m baseline decompress "A bought 2 apples & 3 pears from B, ∵ sh
 uv run python
 ```
 
-### Training the domain classifier
+### Choosing a domain hypothesis
 
-`train_domain.py` fine-tunes DistilBERT (or BERT-tiny) on your own domain.
-Each JSONL line is one labeled example — the target noun wrapped in
-parentheses inside its sentence:
-
-```json
-{"text": "The (function) is called twice", "label": 1}
-{"text": "I put the (apples) in the basket", "label": 0}
-```
-
-`label` 1 = domain-relevant (preserve), 0 = encodable. Train with:
-
-```bash
-uv run --extra domain python train_domain.py \
-    --train train.jsonl --valid valid.jsonl \
-    --model distilbert-base-uncased --output models/domain \
-    --epochs 3 --batch 16
-```
-
-Then point `--domain-model models/domain` at the checkpoint. BERT-tiny is
-swapped in with `--model prajjwal1/bert-tiny`.
+The hypothesis is your definition of the domain — get it right and no data is
+needed. **A short, coherent phrase (ideally a single word) works best**;
+multi-word conjunctions like `"mathematics and programming"` weaken the
+entailment signal. Check the `relevant nouns` line of `--report` and adjust
+`--domain-threshold` accordingly. Because scores are relative to the
+`everyday life` anchor, borderline nouns near the threshold are expected —
+raise the threshold to preserve fewer nouns (more compression), lower it to
+preserve more.
 
 ### Command reference
 
@@ -237,8 +239,9 @@ uv run prompt-compressor {compress,decompress} [INPUT] [options]   # console-scr
 | `--no-logical`                  | disable logical-symbol encoding                                 |
 | `--drop-determiners`            | drop `a` / `an` / `the`                                         |
 | `--drop-negation-adverbs`       | erase negation adverbs (`not`, `never`, ...)                    |
-| `--domain-model NAME`           | enable domain classifier (HF name/path; needs `--extra domain`) |
-| `--domain-threshold F`          | relevance probability threshold (default `0.5`)                 |
+| `--domain-model NAME`           | MNLI checkpoint for zero-shot relevance (needs `--extra domain`) |
+| `--domain-hypothesis TEXT`      | domain description, e.g. "mathematics and programming" (required with `--domain-model`) |
+| `--domain-threshold F`          | entailment probability threshold (default `0.5`)                 |
 
 ### Report fields
 
@@ -261,8 +264,7 @@ uv run prompt-compressor {compress,decompress} [INPUT] [options]   # console-scr
 | `compressor.py`| the pipeline: `Compressor`, all layers, (de)compression      |
 | `logical.py`   | number-word parsing and the logical-symbol tables            |
 | `encoding.py`  | pseudo-Huffman symbol generator                              |
-| `domain.py`    | optional DistilBERT/BERT-tiny noun-relevance classifier      |
-| `train_domain.py` | fine-tunes the domain classifier on labeled JSONL        |
+| `domain.py`    | zero-shot NLI noun-relevance layer (DistilBERT-MNLI cross-encoder) |
 | `cli.py`       | argparse front-end (`compress` / `decompress` subcommands)  |
 | `__main__.py`  | makes `python -m baseline` work                              |
 | `requirements.txt` | optional pip/conda fallback (`-e .`, deps from pyproject) |

@@ -1,74 +1,83 @@
-"""Domain-relevance classifier layer: per-noun binary transformer model.
+"""Domain-relevance layer: zero-shot classification of normal nouns.
 
 Decides, for each *normal noun* (`NOUN`), whether it is domain-relevant and
 must therefore survive compression untouched, or is "generic" and fair game
 for the pseudo-Huffman encoding layer.
 
-Model: a small HuggingFace sequence classifier — DistilBERT by default,
-BERT-tiny (`prajjwal1/bert-tiny`) is supported via the `--domain-model`
-flag.  The model must be fine-tuned (see `train_domain.py`); the base
-checkpoint produces arbitrary predictions until trained.
+Mechanism: an MNLI fine-tuned transformer (DistilBERT-MNLI by default) is used
+through the HuggingFace `zero-shot-classification` pipeline — no fine-tuning,
+no labeled dataset.  The noun's sentence (with the noun in parentheses) is the
+premise; the domain description and an everyday anchor are the candidate
+labels::
 
-Input convention: the target noun is wrapped in parentheses inside its
-sentence, so the model always knows which noun is being judged::
+    premise            : "The (function) returns a matrix while the apples sit in the basket."
+    candidate_labels   : ["mathematics", "everyday life"]
+    hypothesis         : "This example is about mathematics."
 
-    "mark the (function) is called twice"      -> relevant (label 1)
-    "I put the (apples) into the basket"        -> not relevant (label 0)
+The pipeline scores each candidate via *cross-attention entailment* between the
+premise and the hypothesis, then softmax-normalizes over the labels.  A noun is
+domain-relevant when the domain label's probability is >= the threshold.
+
+This exploits the pretrained weights and attention directly: novel nouns are
+judged by their context, never requiring a dictionary or a trained classifier.
+
+Tips: use a short, coherent domain phrase (a single word works best); multi-
+word conjunctions ("mathematics and programming") weaken the entailment signal.
+Tune `--domain-threshold` after inspecting the `relevant nouns` report line.
 """
 
 from __future__ import annotations
 
 from typing import Iterable
 
+# Anchor label the generic nouns are pulled toward.  The relevance score is the
+# domain label's softmax share, so this anchor is what "not relevant" competes
+# against.
+NEGATIVE_ANCHOR = "everyday life"
 
-class DomainClassifier:
-    """Lazily-loaded HuggingFace binary classifier over single nouns."""
+HYPOTHESIS_TEMPLATE = "This example is about {}."
+
+
+class ZeroShotNLIClassifier:
+    """Lazily-loaded zero-shot classifier scoring noun-in-context vs a domain."""
 
     def __init__(
         self,
-        model: str = "distilbert-base-uncased",
+        model: str = "typeform/distilbert-base-uncased-mnli",
+        hypothesis: str = "mathematics",
         threshold: float = 0.5,
     ) -> None:
         self.model_name = model
+        self.hypothesis = hypothesis
         self.threshold = threshold
-        self._tokenizer = None
-        self._model = None
+        self._pipe = None
 
     def load(self) -> None:
-        """Import transformers / torch on first use, so the base dependency
-        set stays cheap when the domain layer is disabled."""
-        if self._tokenizer is not None:
+        """Import transformers on first use, keeping the base install cheap."""
+        if self._pipe is not None:
             return
-        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        from transformers import pipeline
 
-        self._tokenizer = AutoTokenizer.from_pretrained(self.model_name)
-        self._model = AutoModelForSequenceClassification.from_pretrained(
-            self.model_name, num_labels=2
-        )
+        self._pipe = pipeline("zero-shot-classification", model=self.model_name)
 
     def is_relevant(self, marked_sentences: Iterable[str]) -> list[bool]:
-        """Classify one sentence per noun.
+        """Judge one sentence per noun.
 
         Each input is the noun's sentence with that noun wrapped in
-        parentheses.  Returns True when the noun is predicted domain-relevant
-        (probability >= threshold).
+        parentheses (the premise).  Returns True when the domain label scores
+        >= threshold against the everyday anchor.
         """
         sentences = list(marked_sentences)
         if not sentences:
             return []
         self.load()
 
-        import torch
-
-        inputs = self._tokenizer(
+        outputs = self._pipe(
             sentences,
-            padding=True,
-            truncation=True,
-            max_length=128,
-            return_tensors="pt",
+            candidate_labels=[self.hypothesis, NEGATIVE_ANCHOR],
+            hypothesis_template=HYPOTHESIS_TEMPLATE,
         )
-        self._model.eval()
-        with torch.no_grad():
-            logits = self._model(**inputs).logits
-        probs = torch.softmax(logits, dim=-1)[:, 1].tolist()
-        return [p >= self.threshold for p in probs]
+        return [
+            dict(zip(out["labels"], out["scores"]))[self.hypothesis] >= self.threshold
+            for out in outputs
+        ]

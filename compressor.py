@@ -6,9 +6,9 @@ Each encoding layer owns its own dictionary (hash table), giving O(1) lookups:
     2. PruningLayer   - grammar-aware filtering (dependency tree pruning):
                         drop adjectives that modify encoded nouns and drop
                         adverbs (negations are preserved for safety)
-    3. DomainLayer    - optional: per-noun transformer classifier keeps
-                        domain-relevant nouns (e.g. "function") verbatim
-                        (DistilBERT / BERT-tiny, see domain.py)
+    3. DomainLayer    - optional: zero-shot NLI cross-encoder (DistilBERT-MNLI)
+                        keeps nouns that entail the domain hypothesis (e.g.
+                        "function") verbatim (see domain.py)
     4. NounLayer      - pseudo-Huffman: proper nouns + irrelevant normal
                         nouns -> A, B, ..., AB
 
@@ -81,6 +81,7 @@ class Compressor:
         keep_determiners: bool = True,
         encode_logical: bool = True,
         domain_model: str | None = None,
+        domain_hypothesis: str | None = None,
         domain_threshold: float = 0.5,
     ) -> None:
         self.nlp = nlp if nlp is not None else spacy.load(model)
@@ -91,9 +92,13 @@ class Compressor:
         self.encode_logical = encode_logical
         self.domain = None
         if domain_model:
-            from .domain import DomainClassifier
+            from .domain import ZeroShotNLIClassifier
 
-            self.domain = DomainClassifier(domain_model, domain_threshold)
+            self.domain = ZeroShotNLIClassifier(
+                domain_model,
+                hypothesis=domain_hypothesis or "mathematics",
+                threshold=domain_threshold,
+            )
 
         self.logical_layer = LogicalLayer()
         self.noun_layer = NounLayer(predesignated={n.lower() for n in predesignated_nouns})
@@ -186,8 +191,8 @@ class Compressor:
         """Layer (3) candidates.
 
         Proper nouns are always encoded.  Normal nouns are encoded only when
-        the domain classifier (if enabled) judges them irrelevant; relevant
-        nouns (e.g. "function") are preserved verbatim.
+        the zero-shot domain layer (if enabled) judges them irrelevant;
+        relevant nouns (e.g. "function") are preserved verbatim.
         """
         proper: set[int] = set()
         nouns: set[int] = set()
@@ -220,19 +225,23 @@ class Compressor:
             return {t.i for t in nouns}
         if not nouns:
             return set()
-        marked = [self._mark_sentence(t) for t in nouns]
+        marked = [self._marked_window(t) for t in nouns]
         flags = self.domain.is_relevant(marked)
         return {t.i for t, keep in zip(nouns, flags) if keep}
 
     @staticmethod
-    def _mark_sentence(tok) -> str:
-        """Rebuild tok's sentence with the target noun wrapped in parentheses."""
-        parts = [
-            f"({t.text})" if t.i == tok.i else t.text
-            for t in tok.sent
-            if not t.is_space
-        ]
-        return " ".join(parts)
+    def _marked_window(tok, radius: int = 4) -> str:
+        """Context window around `tok` with the target noun in parentheses.
+
+        A window (rather than the whole sentence) keeps the domain judgment
+        focused on the noun, so a math-heavy sentence does not drag an
+        everyday noun into the domain."""
+        toks = [t for t in tok.sent if not t.is_space]
+        i = toks.index(tok)
+        lo, hi = max(0, i - radius), min(len(toks), i + radius + 1)
+        return " ".join(
+            f"({t.text})" if t is tok else t.text for t in toks[lo:hi]
+        )
 
     def _pruned_tokens(self, doc, targets: set[int], logical: dict[int, str]) -> set[int]:
         """Grammar-aware filtering (dependency tree pruning).
