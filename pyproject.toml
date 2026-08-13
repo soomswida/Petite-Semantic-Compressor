@@ -7,7 +7,15 @@ name = "prompt-compressor"
 version = "0.1.0"
 description = "Grammar-aware semantic compression unit for language-model prompts"
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.9"
+keywords = ["prompt", "compression", "nlp", "spacy", "llm"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Text Processing :: Linguistic",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 dependencies = [
     "spacy>=3.7",
     # spaCy models are not published to PyPI; install from the official wheel.
@@ -23,11 +31,27 @@ domain = [
     "torch>=2.0",
 ]
 
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.9",
+]
+
 [tool.uv]
 package = true
 
 [tool.setuptools]
-packages = ["baseline"]
+packages = ["baseline", "benchmark"]
 
 [tool.setuptools.package-dir]
 baseline = "."
+
+[tool.ruff]
+line-length = 88
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "SIM", "RUF", "BLE"]
+# E501 is delegated to `ruff format`; long lines in the benchmark dataset
+# and markdown templates are intentional.
+ignore = ["E501"]

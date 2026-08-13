@@ -46,16 +46,20 @@ def main() -> int:
         ratio_no = no._stats["ratio"]
         out_nli = nli.compress(q)
         ratio_nli = nli._stats["ratio"]
-        rows.append({
-            "id": i,
-            "chars": len(q),
-            "no_ratio": round(ratio_no, 4),
-            "nli_ratio": round(ratio_nli, 4),
-            "no_out": out_no,
-            "nli_out": out_nli,
-        })
+        rows.append(
+            {
+                "id": i,
+                "chars": len(q),
+                "no_ratio": round(ratio_no, 4),
+                "nli_ratio": round(ratio_nli, 4),
+                "no_out": out_no,
+                "nli_out": out_nli,
+            }
+        )
         if i % 10 == 0 or i == len(QUESTIONS):
-            print(f"  [{i}/{len(QUESTIONS)}] q{i}: no={ratio_no:.3f} nli={ratio_nli:.3f}")
+            print(
+                f"  [{i}/{len(QUESTIONS)}] q{i}: no={ratio_no:.3f} nli={ratio_nli:.3f}"
+            )
 
     with open(JSON_PATH, "w") as fh:
         json.dump(rows, fh, indent=2)
@@ -83,8 +87,10 @@ def main() -> int:
         ]
         for r in rows:
             more = (
-                "No-NLI" if r["no_ratio"] < r["nli_ratio"] - 1e-9
-                else "With-NLI" if r["nli_ratio"] < r["no_ratio"] - 1e-9
+                "No-NLI"
+                if r["no_ratio"] < r["nli_ratio"] - 1e-9
+                else "With-NLI"
+                if r["nli_ratio"] < r["no_ratio"] - 1e-9
                 else "tie"
             )
             lines.append(
@@ -125,8 +131,8 @@ Raw per-question outputs are in `test_result.json`.
 
 | | No-NLI | With-NLI |
 |---|---|---|
-| most compressed | q{best_no['id']}: {best_no['no_ratio']:.3f} | q{best_nli['id']}: {best_nli['nli_ratio']:.3f} |
-| least compressed | q{worst_no['id']}: {worst_no['no_ratio']:.3f} | q{worst_nli['id']}: {worst_nli['nli_ratio']:.3f} |
+| most compressed | q{best_no["id"]}: {best_no["no_ratio"]:.3f} | q{best_nli["id"]}: {best_nli["nli_ratio"]:.3f} |
+| least compressed | q{worst_no["id"]}: {worst_no["no_ratio"]:.3f} | q{worst_nli["id"]}: {worst_nli["nli_ratio"]:.3f} |
 
 ## Per-question results
 
@@ -145,10 +151,14 @@ Raw per-question outputs are in `test_result.json`.
         fh.write(md)
 
     print(f"\nwrote {MARKDOWN_PATH} and {JSON_PATH}")
-    print(f"overall No-NLI ratio={total_out_no / total_chars:.4f} "
-          f"(saves {_pct(total_out_no / total_chars)})")
-    print(f"overall With-NLI ratio={total_out_nli / total_chars:.4f} "
-          f"(saves {_pct(total_out_nli / total_chars)})")
+    print(
+        f"overall No-NLI ratio={total_out_no / total_chars:.4f} "
+        f"(saves {_pct(total_out_no / total_chars)})"
+    )
+    print(
+        f"overall With-NLI ratio={total_out_nli / total_chars:.4f} "
+        f"(saves {_pct(total_out_nli / total_chars)})"
+    )
     return 0
 
 

@@ -21,8 +21,8 @@ LLM, and the codec has no decoding pass.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Iterable
 
 import spacy
 from spacy.tokens import Span
@@ -115,22 +115,22 @@ class Compressor:
         for chunk in chunk_list:
             span_tokens.update(t.i for t in chunk if not t.is_space)
         uncovered = [
-            t
-            for t in doc
-            if t.is_alpha and t.pos_ == "NOUN" and t.i not in span_tokens
+            t for t in doc if t.is_alpha and t.pos_ == "NOUN" and t.i not in span_tokens
         ]
         chunks_total = len(chunk_list) + len(uncovered)
 
-        self._stats.update({
-            "doc_tokens": len(doc),
-            "word_tokens": sum(1 for t in doc if not t.is_space),
-            "chunks_total": chunks_total,
-            "chunks_encoded": len(encoded),
-            "chunks_kept": chunks_total - len(encoded),
-            "pruned": len(pruned),
-            "logical_replaced": sum(1 for v in logical.values() if v),
-            "orig_chars": len(text),
-        })
+        self._stats.update(
+            {
+                "doc_tokens": len(doc),
+                "word_tokens": sum(1 for t in doc if not t.is_space),
+                "chunks_total": chunks_total,
+                "chunks_encoded": len(encoded),
+                "chunks_kept": chunks_total - len(encoded),
+                "pruned": len(pruned),
+                "logical_replaced": sum(1 for v in logical.values() if v),
+                "orig_chars": len(text),
+            }
+        )
 
         out = self._reconstruct(doc, pruned, logical, encoded, noun_map)
         self._stats["compressed_chars"] = len(out)
@@ -159,10 +159,7 @@ class Compressor:
                     t = doc[j]
                     if t.is_space or t.is_punct:
                         break
-                    if is_number_word(t.text):
-                        words.append(t.text)
-                        j += 1
-                    elif (
+                    if is_number_word(t.text) or (
                         t.text.lower() == "and"
                         and j + 1 < n
                         and is_number_word(doc[j + 1].text)
@@ -255,10 +252,7 @@ class Compressor:
     def _quantity_entity_tokens(doc) -> set[int]:
         """Token indices covered by quantity-family NER spans."""
         return {
-            t.i
-            for ent in doc.ents
-            if ent.label_ in QUANTITY_ENTITY_LABELS
-            for t in ent
+            t.i for ent in doc.ents if ent.label_ in QUANTITY_ENTITY_LABELS for t in ent
         }
 
     def _chunk_relevant(self, chunk: Span) -> bool:
@@ -275,16 +269,11 @@ class Compressor:
     def _marked_chunk_window(self, chunk: Span, radius: int = 4) -> str:
         """Context window around `chunk` with its tokens in parentheses."""
         toks = [t for t in chunk.sent if not t.is_space]
-        positions = [
-            i for i, t in enumerate(toks) if chunk.start <= t.i < chunk.end
-        ]
+        positions = [i for i, t in enumerate(toks) if chunk.start <= t.i < chunk.end]
         lo = max(0, positions[0] - radius)
         hi = min(len(toks), positions[-1] + radius + 1)
         target = set(range(chunk.start, chunk.end))
-        return " ".join(
-            f"({t.text})" if t.i in target else t.text
-            for t in toks[lo:hi]
-        )
+        return " ".join(f"({t.text})" if t.i in target else t.text for t in toks[lo:hi])
 
     def _token_relevant(self, tok) -> bool:
         """Chunk-less noun fallback: same judgment on a context window."""
@@ -302,11 +291,11 @@ class Compressor:
         toks = [t for t in tok.sent if not t.is_space]
         i = toks.index(tok)
         lo, hi = max(0, i - radius), min(len(toks), i + radius + 1)
-        return " ".join(
-            f"({t.text})" if t is tok else t.text for t in toks[lo:hi]
-        )
+        return " ".join(f"({t.text})" if t is tok else t.text for t in toks[lo:hi])
 
-    def _pruned_tokens(self, doc, encoded_tokens: set[int], logical: dict[int, str]) -> set[int]:
+    def _pruned_tokens(
+        self, doc, encoded_tokens: set[int], logical: dict[int, str]
+    ) -> set[int]:
         """Grammar-aware filtering (dependency tree pruning).
 
         - drop adverbs (preserving negations and question-measure adverbs
@@ -328,9 +317,12 @@ class Compressor:
                     continue
                 pruned.add(tok.i)
                 continue
-            if tok.pos_ == "ADJ":
-                if tok.head.i in encoded_tokens and tok.dep_ in {"amod", "nmod"}:
-                    pruned.add(tok.i)
+            if (
+                tok.pos_ == "ADJ"
+                and tok.head.i in encoded_tokens
+                and tok.dep_ in {"amod", "nmod"}
+            ):
+                pruned.add(tok.i)
         return pruned
 
     def _build_noun_map(self, encoded_chunks: list[Span]) -> dict[str, str]:
@@ -399,7 +391,10 @@ class Compressor:
     def _is_negation(tok) -> bool:
         if tok.dep_ == "neg":
             return True
-        return tok.text.lower() in NEGATION_ADVERBS or tok.lemma_.lower() in NEGATION_ADVERBS
+        return (
+            tok.text.lower() in NEGATION_ADVERBS
+            or tok.lemma_.lower() in NEGATION_ADVERBS
+        )
 
     @staticmethod
     def _is_question_measure(tok) -> bool:
@@ -410,7 +405,7 @@ class Compressor:
 
     @staticmethod
     def _near_number(tok) -> bool:
-        neighbours = list(tok.children) + [tok.head]
+        neighbours = [*list(tok.children), tok.head]
         return any(c.pos_ == "NUM" or is_number_word(c.text) for c in neighbours)
 
     def report(self) -> str:

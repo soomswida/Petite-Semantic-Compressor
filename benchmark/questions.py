@@ -125,4 +125,6 @@ QUESTIONS = [
     "Simplify 2 cubed raised to the power of 2.",
 ]
 
-assert len(QUESTIONS) == 100, f"benchmark must contain 100 questions, got {len(QUESTIONS)}"
+assert len(QUESTIONS) == 100, (
+    f"benchmark must contain 100 questions, got {len(QUESTIONS)}"
+)

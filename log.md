@@ -5,6 +5,38 @@ compressor. Reverse-chronological; each entry: problem → root cause → fix.
 
 ---
 
+## 2026-08-13 — Python-convention pass: tests, lint, formatting
+
+**Goal.** Bring the project in line with standard Python-project conventions
+before sharing the source.
+
+### Changes
+
+- **`tests/` + pytest** — the regression suite moved from an ad-hoc script to
+  `tests/test_compressor.py`: survivor + ratio-ceiling cases in both modes,
+  NLI tests auto-skip when the `domain` extra is absent, plus library-API and
+  CLI tests. `pytest` lives in a PEP 735 `[dependency-groups] dev` group.
+- **ruff** — adopted as the lint + formatter (`[tool.ruff]`, `dev` group).
+  Fixed the reported issues: `Iterable` imports → `collections.abc`,
+  import/`__all__` sorting, combined duplicate `if` branches (SIM114/SIM102),
+  list-splat for children+head (RUF005), and narrowed a blind `except`.
+  `E501` is ignored (the formatter owns line length; the benchmark dataset
+  and markdown templates have intentionally long lines).
+- **Packaging** — added `keywords`/`classifiers`, and included `benchmark/`
+  in `packages` so it ships with the wheel.
+- **Robustness fix** — `examples/word_problem.py`'s `build_nli()` checked
+  only the constructor, but the NLI layer imports `transformers` lazily, so
+  it crashed mid-run when the extra was missing. Now it probes
+  `import transformers` and skips the NLI section cleanly.
+
+### Verification
+
+`ruff check .` and `ruff format --check .` pass; `pytest` passes 20/20 (with
+`--extra domain`); the 100-question benchmark re-run is **byte-identical** to
+the pre-change snapshot in both modes.
+
+---
+
 ## 2026-08-13 — Project slimming: dropped decompression and unused knobs
 
 **Goal.** Make the unit as light as possible: one operation (compress), the

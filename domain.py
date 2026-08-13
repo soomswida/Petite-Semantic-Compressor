@@ -28,7 +28,7 @@ Tune `--domain-threshold` after inspecting the `relevant nouns` report line.
 
 from __future__ import annotations
 
-from typing import Iterable
+from collections.abc import Iterable
 
 # Anchor label the generic nouns are pulled toward.  The relevance score is the
 # domain label's softmax share, so this anchor is what "not relevant" competes

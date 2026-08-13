@@ -33,26 +33,18 @@ CAR = (
     "How far does it travel?"
 )
 
-PERIMETER = (
-    "The perimeter of a rectangle is 24 feet and its area is 35 square feet."
-)
+PERIMETER = "The perimeter of a rectangle is 24 feet and its area is 35 square feet."
 
 TRAIN = (
     "A train departs at 3:15 pm and arrives at 5:45 pm. What is the duration "
     "of the trip?"
 )
 
-BILL = (
-    "The total bill including tax came to $48.50. The tax rate is 8%."
-)
+BILL = "The total bill including tax came to $48.50. The tax rate is 8%."
 
-HOW_MANY = (
-    "Mary had 5 apples and gave 2 to John. How many apples does she have left?"
-)
+HOW_MANY = "Mary had 5 apples and gave 2 to John. How many apples does she have left?"
 
-FUNCTION_MATRIX = (
-    "The function returns a matrix while the apples sit in the basket."
-)
+FUNCTION_MATRIX = "The function returns a matrix while the apples sit in the basket."
 
 # (name, text, survivors, max_ratio or None)
 #
@@ -73,14 +65,15 @@ CASES = [
 
 def build_nli() -> Compressor | None:
     try:
-        from baseline.domain import ZeroShotNLIClassifier  # noqa: F401
-
-        return Compressor(
-            domain_model="typeform/distilbert-base-uncased-mnli",
-            domain_hypothesis="mathematics",
-        )
-    except Exception:
+        import transformers  # noqa: F401
+    except ImportError:
+        # domain extra not installed -- the NLI layer loads transformers
+        # lazily, so the constructor alone cannot detect this.
         return None
+    return Compressor(
+        domain_model="typeform/distilbert-base-uncased-mnli",
+        domain_hypothesis="mathematics",
+    )
 
 
 def assert_survives(out: str, word: str) -> None:
@@ -126,4 +119,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-

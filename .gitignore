@@ -7,3 +7,8 @@ dist/
 .conda/
 models/
 *.swap
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/

@@ -36,29 +36,43 @@ def main(argv=None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("compress")
-    p.add_argument("input", nargs="?", default=None,
-                   help="text, a file path, or - for stdin")
-    p.add_argument("--file", action="store_true",
-                   help="treat INPUT as a file path")
-    p.add_argument("--report", action="store_true",
-                   help="print compression statistics")
-    p.add_argument("--keep-nouns", default="",
-                   help="comma-separated lemmas to add to the arithmetic "
-                        "keep-allowlist (never encoded)")
-    p.add_argument("--domain-model", default="",
-                   help="MNLI checkpoint for zero-shot relevance "
-                        "(default typeform/distilbert-base-uncased-mnli)")
-    p.add_argument("--domain-hypothesis", default="",
-                   help="domain description for the relevance hypothesis, "
-                        "e.g. 'mathematics and programming' (required with "
-                        "--domain-model)")
-    p.add_argument("--domain-threshold", type=float, default=0.5,
-                   help="entailment probability threshold (default 0.5)")
+    p.add_argument(
+        "input", nargs="?", default=None, help="text, a file path, or - for stdin"
+    )
+    p.add_argument("--file", action="store_true", help="treat INPUT as a file path")
+    p.add_argument("--report", action="store_true", help="print compression statistics")
+    p.add_argument(
+        "--keep-nouns",
+        default="",
+        help="comma-separated lemmas to add to the arithmetic "
+        "keep-allowlist (never encoded)",
+    )
+    p.add_argument(
+        "--domain-model",
+        default="",
+        help="MNLI checkpoint for zero-shot relevance "
+        "(default typeform/distilbert-base-uncased-mnli)",
+    )
+    p.add_argument(
+        "--domain-hypothesis",
+        default="",
+        help="domain description for the relevance hypothesis, "
+        "e.g. 'mathematics and programming' (required with "
+        "--domain-model)",
+    )
+    p.add_argument(
+        "--domain-threshold",
+        type=float,
+        default=0.5,
+        help="entailment probability threshold (default 0.5)",
+    )
 
     args = parser.parse_args(argv)
     if args.domain_model and not args.domain_hypothesis:
-        parser.error("--domain-model requires --domain-hypothesis, "
-                     "e.g. --domain-hypothesis mathematics")
+        parser.error(
+            "--domain-model requires --domain-hypothesis, "
+            "e.g. --domain-hypothesis mathematics"
+        )
     text = _read_input(args).strip()
 
     compressor = _compressor_from_args(args)
