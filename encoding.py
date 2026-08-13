@@ -1,9 +1,8 @@
 """Pseudo-Huffman codec: map words onto the shortest available capital literals.
 
-Following specification.md, the final encoding layer assigns nouns onto
-capital literals (A, B, ..., Z, AA, AB, ...) so that the most frequent words
-receive the shortest codes, mimicking Huffman coding's "short code for the
-frequent symbol" idea.
+The final encoding layer assigns nouns onto capital literals (A, B, ..., Z,
+AA, AB, ...) so that the most frequent words receive the shortest codes,
+mimicking Huffman coding's "short code for the frequent symbol" idea.
 """
 
 from __future__ import annotations

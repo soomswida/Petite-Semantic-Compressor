@@ -18,9 +18,9 @@ sequence of layers is applied:
 text
  └─ spaCy parse (en_core_web_sm)                  compressor.py
      ├─ 1. Logical layer    number words → digits, conjunctions → symbols
-     ├─ 2. Target selection  choose which NOUN CHUNKS to encode: kept
-     │                      verbatim when numeric/arithmetic/predesignated,
-     │                      or judged domain-relevant by the NLI layer
+├─ 2. Target selection  choose which NOUN CHUNKS to encode: kept
+      │                      verbatim when numeric/arithmetic, or judged
+      │                      domain-relevant by the NLI layer
      ├─ 3. Domain layer     optional zero-shot NLI (DistilBERT-MNLI): noun
      │                      chunks entailing the domain hypothesis (e.g.
      │                      "function") are kept; the rest become encodable
@@ -68,7 +68,6 @@ verbatim when it:
 - contains an **arithmetic keyword** (the deterministic allowlist
   `ARITHMETIC_KEYWORDS` in `logical.py`, grouped by money / quantity /
   geometry and extended with `--keep-nouns`),
-- contains a **predesignated** lemma (`--predesignated`),
 - is a spaCy misparse such as `back` in "back to school", or
 - the **domain layer** (Layer 3) judges its head noun domain-relevant.
 
@@ -115,9 +114,8 @@ dataset needed — the pretrained weights and attention do the work.
 Grammar-aware dependency-tree filtering of the "obvious redundancy" kind:
 
 - **Adverbs are dropped** — except negations (`not`, `never`, ...), which are
-  kept for semantic safety (`NEGATION_ADVERBS`, `logical.py:104`;
-  `keep_negation_adverbs` flag).
-- **Determiners** (`a`/`an`/`the`) are dropped **optionally** (`--drop-determiners`).
+  kept for semantic safety (`NEGATION_ADVERBS`, `logical.py:104`), and
+  question-measure adverbs (`How far …?`) which are always preserved.
 - Adjectives modifying an encoded chunk are dropped for clarity; an encoded
   chunk collapses to a single symbol anyway.
 
@@ -128,22 +126,14 @@ allowlist left encodable) are mapped onto the shortest available capital
 literal. It mimics Huffman coding: the **most frequent** chunk key gets the
 shortest symbol — `A`, then `B`, ..., `Z`, then `AA`, `AB`, ... (`build_pseudo_huffman`, `encoding.py:25`).
 Keys are the chunk's joined lemmas, so two occurrences of the same entity
-("an instrument" twice) share one symbol. The mapping is stored so
-decompression can reverse it.
+("an instrument" twice) share one symbol. The mapping is kept on the
+instance for statistics and reuse.
 
 ### Reconstruction  (`_reconstruct`, `compressor.py`)
 
 Re-emits the text: encoded chunks collapse to their symbol, dropped tokens
 vanish, logical tokens become symbols, everything else is copied verbatim
 (preserving the original whitespace).
-
-### Decompression  (`decompress`, `compressor.py`)
-
-Best-effort reverse pass using the dictionaries of the last run: symbols and
-logical markers are restored to their words, standalone capital literals are
-turned back into the chunk's most frequent surface form. Known limitation:
-because codes are plain capital literals they can be ambiguous with real
-uppercase words.
 
 ### Reference example
 
@@ -243,9 +233,6 @@ uv run python -m baseline compress prompts.txt --file
 # Read text from stdin
 echo "some prompt text" | uv run python -m baseline compress -
 
-# Decompress a previously compressed string
-uv run python -m baseline decompress "A bought 2 apples & 3 pears from B, ∵ she needed them for the recipe."
-
 # Drop into the project's Python interpreter (spaCy available)
 uv run python
 ```
@@ -264,21 +251,16 @@ keep more.
 ### Command reference
 
 ```
-uv run python -m baseline {compress,decompress} [INPUT] [options]
-uv run prompt-compressor {compress,decompress} [INPUT] [options]   # console-script alias
+uv run python -m baseline compress [INPUT] [options]
+uv run prompt-compressor compress [INPUT] [options]   # console-script alias
 ```
 
 | argument                        | meaning                                                        |
 |---------------------------------|----------------------------------------------------------------|
 | `INPUT`                         | text, a file path (`--file`), or `-` for stdin                 |
 | `--file`                        | treat `INPUT` as a file path                                    |
-| `--report`                      | print compression statistics (compress only)                   |
-| `--predesignated A,B,C`         | comma-separated noun lemmas never to encode                          |
+| `--report`                      | print compression statistics                                   |
 | `--keep-nouns A,B,C`            | extra lemmas for the arithmetic keep-allowlist (never encoded)       |
-| `--no-prune`                    | disable adverb pruning                                                |
-| `--no-logical`                  | disable logical-symbol encoding                                 |
-| `--drop-determiners`            | drop `a` / `an` / `the`                                         |
-| `--drop-negation-adverbs`       | erase negation adverbs (`not`, `never`, ...)                    |
 | `--domain-model NAME`           | MNLI checkpoint for zero-shot relevance (needs `--extra domain`) |
 | `--domain-hypothesis TEXT`      | domain description, e.g. "mathematics and programming" (required with `--domain-model`) |
 | `--domain-threshold F`          | entailment probability threshold (default `0.5`)                 |
@@ -295,10 +277,6 @@ uv run prompt-compressor {compress,decompress} [INPUT] [options]   # console-scr
 | `chars`           | original -> compressed character counts               |
 | `ratio`           | compressed length / original length                  |
 | `domain layer`    | `ACTIVE` (with hypothesis + threshold) or `INACTIVE` warning |
-| `pruned tokens`   | tokens removed by the pruning layer                  |
-| `logical replaced`| symbols substituted by the logical layer             |
-| `chars`           | original -> compressed character counts               |
-| `ratio`           | compressed length / original length                  |
 
 ---
 
@@ -310,10 +288,9 @@ uv run prompt-compressor {compress,decompress} [INPUT] [options]   # console-scr
 | `logical.py`   | number-word parsing, the logical-symbol tables, and the arithmetic keyword allowlist |
 | `encoding.py`  | pseudo-Huffman symbol generator                              |
 | `domain.py`    | zero-shot NLI noun-relevance layer (DistilBERT-MNLI cross-encoder) |
-| `cli.py`       | argparse front-end (`compress` / `decompress` subcommands)  |
+| `cli.py`       | argparse front-end (`compress` subcommand)          |
 | `__main__.py`  | makes `python -m baseline` work                              |
 | `examples/word_problem.py` | end-to-end smoke check that arithmetic keywords survive |
-| `requirements.txt` | optional pip/conda fallback (`-e .`, deps from pyproject) |
 | `pyproject.toml`| uv project metadata, dependencies, `prompt-compressor` script |
 | `uv.lock`      | pinned, reproducible dependency lockfile (generated by uv)  |
 | `LIMITATIONS.md` | known limitations, the arithmetic-chunk trade-off, and the With-NLI / No-NLI comparison |

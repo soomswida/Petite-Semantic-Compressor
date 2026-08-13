@@ -46,14 +46,14 @@ quantities survive verbatim.
 | layer | what it does |
 |---|---|
 | 1. Logical | number words → digits (`two hundred and three` → `203`); connectors → symbols (`and` → `&`, `because` → `∵`); operators only rewritten next to numbers |
-| 2. Target selection | chooses which **noun chunks** may be encoded; chunks are kept verbatim when numeric/currency/pronoun-bearing, overlapping a quantity NER span, containing an arithmetic keyword, a predesignated lemma, or a spaCy misparse |
+| 2. Target selection | chooses which **noun chunks** may be encoded; chunks are kept verbatim when numeric/currency/pronoun-bearing, overlapping a quantity NER span, containing an arithmetic keyword, or a spaCy misparse |
 | 3. Domain (optional) | zero-shot NLI (DistilBERT-MNLI) classifies each chunk as domain-relevant vs everyday via a context window; relevant chunks are preserved |
-| 4. Pruning | dependency-tree filtering: adverbs dropped (negations kept), optionally determiners |
+| 4. Pruning | dependency-tree filtering: adverbs dropped (negations and question-measure adverbs kept), adjectives modifying an encoded chunk dropped |
 | 5. Noun encoding | pseudo-Huffman: most frequent chunks get shortest symbols (`A`, `B`, … `AA`) |
 
 Encoding operates on **whole noun chunks** (not tokens) to keep phrases like
-`back to school sale` intact, and a per-layer dictionary allows best-effort
-decompression.
+`back to school sale` intact, with each layer owning an O(1) dictionary.
+Compression is deliberately one-way — there is no decompression pass.
 
 ## 4. Two operating modes
 
@@ -119,10 +119,8 @@ the CARDINAL-NER rule protecting object nouns inside quantity phrases
   the whole chunk (e.g. `school` survives inside `back to school sale`).
 - **Domain-dense text is near-incompressible** — when every noun is
   arithmetic, there is nothing safe to drop (the 1.000 cases above).
-- **Decompression is instance-scoped** — cross-process round-trip requires a
-  sidecar dictionary (planned, deferred).
-- **Capital-literal codes are ambiguous** with real uppercase words; the
-  decompressor matches only isolated capital runs.
+- **One-way compression:** there is no decompression pass — the output is a
+  lossy summary, and the capital-literal codes are not reversible.
 - **Pruned adverbs are not restorable** (`originally`); question-measure
   adverbs (`How far…`) are explicitly exempted.
 

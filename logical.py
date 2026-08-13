@@ -1,9 +1,9 @@
 """Logical-symbol encoding: number words, conjunctions, and simple operators.
 
-This layer implements rule (2) of specification.md.  Words that stand for
-numbers ("two thousand") are turned into digits, and common logical connectors
-("and", "because", ...) are turned into symbols.  The mappings are kept
-deliberately conservative so that the compressed output stays readable.
+Words that stand for numbers ("two thousand") are turned into digits, and
+common logical connectors ("and", "because", ...) are turned into symbols.
+The mappings are kept deliberately conservative so that the compressed output
+stays readable.
 """
 
 from __future__ import annotations

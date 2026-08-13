@@ -1,9 +1,7 @@
 """The compression unit: a multi-layer, grammar-aware pipeline over spaCy.
 
-Each encoding layer owns its own dictionary (hash table), giving O(1) lookups:
-
-    1. LogicalLayer   - number words -> digits, conjunctions -> symbols
-    2. TargetLayer    - pick *noun chunks* (spaCy `noun_chunks`) to encode:
+    1. Logical layer  - number words -> digits, conjunctions -> symbols
+    2. Target layer   - pick *noun chunks* (spaCy `noun_chunks`) to encode:
                         a chunk is kept verbatim when it carries a number/
                         percent/currency, overlaps a quantity-family NER span,
                         contains an arithmetic keyword (discount, cost, price,
@@ -12,19 +10,17 @@ Each encoding layer owns its own dictionary (hash table), giving O(1) lookups:
                         Everything else -- proper-noun chunks always, plus the
                         NLI-irrelevant remainder -- becomes one pseudo-Huffman
                         symbol.
-    3. PruningLayer   - grammar-aware filtering (dependency tree pruning):
-                        drop adverbs (negations are preserved) and, optionally,
-                        determiners
-    4. NounLayer      - pseudo-Huffman: noun chunks -> A, B, ..., AB
+    3. Pruning layer  - grammar-aware filtering (dependency tree pruning):
+                        drop adverbs (negations preserved) and adjectives that
+                        modify an encoded chunk
+    4. Noun layer     - pseudo-Huffman: noun chunks -> A, B, ..., AB
 
-The order follows specification.md: obvious redundancy first (rules that need
-verification), then the final pseudo-Huffman coding layer.
+Compression is one-way by design: the output is a lossy summary meant for an
+LLM, and the codec has no decoding pass.
 """
 
 from __future__ import annotations
 
-import re
-from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from typing import Iterable
 
@@ -62,33 +58,13 @@ QUANTITY_ENTITY_LABELS = {
 
 
 @dataclass
-class LogicalLayer:
-    """Layer (2): encode logical symbols (numbers, conjunctions, operators)."""
-
-    name: str = "logical"
-    dictionary: dict[str, str] = field(default_factory=dict)
-
-    def reset(self) -> None:
-        self.dictionary = {}
-
-
-@dataclass
 class NounLayer:
-    """Layer (3): pseudo-Huffman encoding of nouns and proper nouns.
+    """Pseudo-Huffman encoding of nouns and proper nouns.
 
-    `dictionary` maps lemma -> capital literal (used for compression).
-    `surfaces`   maps lemma -> most frequent surface form (used for
-                 decompression so that number/case reads naturally).
+    `dictionary` maps chunk lemma key -> capital literal.
     """
 
-    name: str = "nouns"
-    predesignated: set[str] = field(default_factory=set)
     dictionary: dict[str, str] = field(default_factory=dict)
-    surfaces: dict[str, str] = field(default_factory=dict)
-
-    def reset(self) -> None:
-        self.dictionary = {}
-        self.surfaces = {}
 
 
 class Compressor:
@@ -98,23 +74,12 @@ class Compressor:
         self,
         model: str = "en_core_web_sm",
         nlp=None,
-        predesignated_nouns: Iterable[str] = (),
-        prune_adjectives: bool = True,
-        prune_adverbs: bool = True,
-        keep_negation_adverbs: bool = True,
-        keep_determiners: bool = True,
-        encode_logical: bool = True,
         keep_nouns: Iterable[str] = (),
         domain_model: str | None = None,
         domain_hypothesis: str | None = None,
         domain_threshold: float = 0.5,
     ) -> None:
         self.nlp = nlp if nlp is not None else spacy.load(model)
-        self.prune_adjectives = prune_adjectives
-        self.prune_adverbs = prune_adverbs
-        self.keep_negation_adverbs = keep_negation_adverbs
-        self.keep_determiners = keep_determiners
-        self.encode_logical = encode_logical
         # Arithmetic keywords always survive; user additions extend them.
         self.keep_nouns = ARITHMETIC_KEYWORDS | {k.lower() for k in keep_nouns}
         self.domain = None
@@ -127,8 +92,7 @@ class Compressor:
                 threshold=domain_threshold,
             )
 
-        self.logical_layer = LogicalLayer()
-        self.noun_layer = NounLayer(predesignated={n.lower() for n in predesignated_nouns})
+        self.noun_layer = NounLayer()
         self._stats: dict = {}
 
     # ------------------------------------------------------------------ #
@@ -178,10 +142,8 @@ class Compressor:
     # ------------------------------------------------------------------ #
 
     def _logical_replacements(self, doc) -> dict[int, str]:
-        """Layer (2). token index -> replacement ("" means "drop the token")."""
+        """Layer (1). token index -> replacement ("" means "drop the token")."""
         replacements: dict[int, str] = {}
-        if not self.encode_logical:
-            return replacements
 
         i = 0
         n = len(doc)
@@ -236,7 +198,7 @@ class Compressor:
           - overlaps a quantity-family NER span (MONEY/PERCENT/QUANTITY/
             TIME/DATE/CARDINAL/ORDINAL -- protects measurement units inside
             phrases like "60 miles per hour"),
-          - contains an arithmetic keyword or predesignated lemma,
+          - contains an arithmetic keyword,
           - is a spaCy misparse (e.g. "back" in "back to school"), or
           - the zero-shot domain layer (if enabled) judges its head relevant.
         Proper-noun chunks are always encoded; the rest is left to the NLI
@@ -263,11 +225,7 @@ class Compressor:
                 continue
             if any(t.i in quantity_tokens for t in toks):
                 continue
-            if any(
-                t.lemma_.lower() in self.keep_nouns
-                or t.lemma_.lower() in self.noun_layer.predesignated
-                for t in toks
-            ):
+            if any(t.lemma_.lower() in self.keep_nouns for t in toks):
                 continue
             if chunk.root.lemma_.lower() in NON_ENCODABLE_NOUNS:
                 continue
@@ -281,10 +239,7 @@ class Compressor:
                 continue
             if tok.pos_ != "NOUN" or tok.i in logical:
                 continue
-            if (
-                tok.lemma_.lower() in self.keep_nouns
-                or tok.lemma_.lower() in self.noun_layer.predesignated
-            ):
+            if tok.lemma_.lower() in self.keep_nouns:
                 continue
             if tok.lemma_.lower() in NON_ENCODABLE_NOUNS:
                 continue
@@ -354,10 +309,10 @@ class Compressor:
     def _pruned_tokens(self, doc, encoded_tokens: set[int], logical: dict[int, str]) -> set[int]:
         """Grammar-aware filtering (dependency tree pruning).
 
-        - drop adverbs (preserving negations for semantic safety)
+        - drop adverbs (preserving negations and question-measure adverbs
+          for semantic safety)
         - drop adjectives that modify an encoded chunk (redundant: the chunk
-          already collapses to a symbol, but kept for stats clarity)
-        - optionally drop determiners
+          already collapses to a symbol)
         Tokens inside encoded chunks are skipped: the chunk replaces them.
         """
         pruned: set[int] = set()
@@ -366,41 +321,30 @@ class Compressor:
                 continue
             if tok.i in logical:
                 continue
-            if self.prune_adverbs and tok.pos_ == "ADV":
-                if self.keep_negation_adverbs and self._is_negation(tok):
+            if tok.pos_ == "ADV":
+                if self._is_negation(tok):
                     continue
                 if self._is_question_measure(tok):
                     continue
                 pruned.add(tok.i)
                 continue
-            if self.prune_adjectives and tok.pos_ == "ADJ":
+            if tok.pos_ == "ADJ":
                 if tok.head.i in encoded_tokens and tok.dep_ in {"amod", "nmod"}:
                     pruned.add(tok.i)
-                    continue
-            if not self.keep_determiners and tok.pos_ == "DET":
-                pruned.add(tok.i)
         return pruned
 
     def _build_noun_map(self, encoded_chunks: list[Span]) -> dict[str, str]:
         """Fit the pseudo-Huffman dictionary on the encoded noun chunks.
 
         Chunks are keyed by their joined lemmas, so two occurrences of the
-        same entity ("an instrument" twice) share one symbol.  `surfaces`
-        keeps the most frequent surface form for decompression.
+        same entity ("an instrument" twice) share one symbol.
         """
-        keys: list[str] = []
-        surfaces: dict[str, list[str]] = defaultdict(list)
-        for chunk in encoded_chunks:
-            key = " ".join(t.lemma_.lower() for t in chunk if not t.is_space)
-            keys.append(key)
-            surfaces[key].append(chunk.text)
-
+        keys = [
+            " ".join(t.lemma_.lower() for t in chunk if not t.is_space)
+            for chunk in encoded_chunks
+        ]
         mapping = build_pseudo_huffman(keys)
         self.noun_layer.dictionary = mapping
-        self.noun_layer.surfaces = {
-            key: Counter(forms).most_common(1)[0][0]
-            for key, forms in surfaces.items()
-        }
         return mapping
 
     # ------------------------------------------------------------------ #
@@ -446,43 +390,6 @@ class Compressor:
             parts.append(tok.whitespace_)
             i += 1
         return "".join(parts)
-
-    # ------------------------------------------------------------------ #
-    # Decompression                                                      #
-    # ------------------------------------------------------------------ #
-
-    def decompress(self, text: str) -> str:
-        """Best-effort reverse pass using the dictionaries of the last run.
-
-        Symbols and logical markers are restored; digits are left as digits.
-        Note: because codes are plain capital literals they can be ambiguous
-        with real uppercase words; this is a known limitation of the scheme.
-        """
-        out = text
-
-        reverse_logical = {v: k for k, v in self.logical_layer.dictionary.items()}
-        for symbol, word in reverse_logical.items():
-            if not symbol:
-                continue
-            if symbol.isalpha():
-                out = re.sub(rf"\b{re.escape(symbol)}\b", word, out)
-            else:
-                out = out.replace(symbol, word)
-
-        reverse_nouns = {
-            symbol: self.noun_layer.surfaces[lemma]
-            for lemma, symbol in self.noun_layer.dictionary.items()
-        }
-        if reverse_nouns:
-            # Symbols are always emitted as standalone whitespace-delimited
-            # tokens, so only match isolated capital runs (a bare "A", never
-            # the leading "An" of a sentence).
-            out = re.sub(
-                r"(?<![A-Za-z])[A-Z]{1,6}(?![A-Za-z])",
-                lambda m: reverse_nouns.get(m.group(0), m.group(0)),
-                out,
-            )
-        return out
 
     # ------------------------------------------------------------------ #
     # Helpers                                                            #

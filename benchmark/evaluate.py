@@ -131,6 +131,14 @@ Raw per-question outputs are in `test_result.json`.
 ## Per-question results
 
 {row_table()}
+
+## Interpretation
+
+- **No-NLI is strictly more aggressive.** It compresses harder on {no_more_aggressive} of {len(QUESTIONS)} questions and never loses to the NLI mode ({equal} ties, {nli_more_aggressive} wins). Overall it saves {_pct(total_out_no / total_chars)} of characters vs {_pct(total_out_nli / total_chars)} for With-NLI.
+- **The gap is by design.** The NLI layer acts as a safety net: it only encodes chunks it judges *not* relevant to mathematics, so with the hypothesis `"{DOMAIN_HYPOTHESIS}"` most nouns on math questions are kept intact (e.g. q50: `the hypotenuse of a right triangle` survives in NLI mode but is shredded to `A of B C` in No-NLI mode).
+- **No-NLI wins biggest where the answer depends on entities NLI protects.** Largest gaps are in geometry (q36, q42, q45-q50) and word-problem quantities (q4, q69, q92-q94, q98) where NLI keeps the domain vocabulary.
+- **Neither mode can touch the arithmetic core.** Ratios hit 1.000 in both modes on the shortest, most equation-dense questions (q18, q52, q60, q66, q76, q82, q83): when every noun is arithmetically load-bearing there is nothing safe to encode.
+- **Best single question:** q99 `What is the least common multiple of 12 and 18?` compresses to `What is A of 12 & 18?` (ratio 0.447) in No-NLI mode.
 """
 
     with open(MARKDOWN_PATH, "w") as fh:

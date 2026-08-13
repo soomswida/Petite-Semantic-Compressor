@@ -5,6 +5,44 @@ compressor. Reverse-chronological; each entry: problem → root cause → fix.
 
 ---
 
+## 2026-08-13 — Project slimming: dropped decompression and unused knobs
+
+**Goal.** Make the unit as light as possible: one operation (compress), the
+minimum viable CLI, and no dead code. `decompress` was the first casualty —
+the CLI `decompress` was a documented no-op, and `Compressor.decompress`'s
+logical half read `self.logical_layer.dictionary`, which was **never
+populated** (logical replacements live in a local dict during `compress`).
+
+### Removed
+
+- **`decompress` entirely** — the CLI subcommand, `Compressor.decompress()`,
+  the `NounLayer.surfaces` reverse-mapping plumbing, and the `Counter` /
+  `defaultdict` bookkeeping that only fed it. Compression is now explicitly
+  one-way/lossy (documented in README and LIMITATIONS).
+- **`LogicalLayer`** — its `dictionary`/`reset()` were never used; the logical
+  logic lives in `_logical_replacements`.
+- **Unused toggles** — `--predesignated`, `--no-prune`, `--no-logical`,
+  `--drop-determiners`, `--drop-negation-adverbs` (plus their constructor
+  params and pipeline branches). Nothing exercised them. Safe defaults
+  (prune on, logical on, negations kept, question-measure adverbs kept,
+  determiners kept) are now hardcoded.
+- **`requirements.txt`** — uv is canonical; the file was a vestigial fallback.
+- **Stale `specification.md` docstring references** (file never existed).
+
+### Kept
+
+- `--keep-nouns` as the single extension knob for the arithmetic allowlist.
+- The NLI domain layer as a lazy `--extra domain` (spaCy-only default install).
+- `--report`, stdin/file input, and the three `--domain-*` flags.
+
+### Verification
+
+`examples/word_problem.py` passes in both modes, and the 100-question
+benchmark re-run produced **byte-identical** compressed output for every
+question in both modes (diffed against the pre-slimming `test_result.json`).
+
+---
+
 ## 2026-08-13 — Making the aggressive "No NLI" pass safe: expanded allowlist + NER safety net
 
 **Goal.** The No-NLI policy encodes every chunk the deterministic rules don't

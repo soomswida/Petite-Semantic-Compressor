@@ -40,10 +40,10 @@ The deterministic "safety net" that causes this is now two-part:
 
 | location | role |
 |---|---|
-| `compressor.py:266-268` | the "any token in `keep_nouns` → keep whole chunk" check inside `_target_chunks` |
+| `compressor.py:228` | the "any token in `keep_nouns` → keep whole chunk" check inside `_target_chunks` |
 | `logical.py:91` | `ARITHMETIC_KEYWORDS` allowlist (contains `sale`) |
-| `compressor.py:46` | `NON_ENCODABLE_NOUNS = {"back"}` — spaCy mis-tags `back` as a noun in "back to school" |
-| `compressor.py:53, 295` | `QUANTITY_ENTITY_LABELS` + `_quantity_entity_tokens` — the NER-overlap safety net |
+| `compressor.py:42` | `NON_ENCODABLE_NOUNS = {"back"}` — spaCy mis-tags `back` as a noun in "back to school" |
+| `compressor.py:49, 255` | `QUANTITY_ENTITY_LABELS` + `_quantity_entity_tokens` — the NER-overlap safety net |
 
 ### The trade-off
 
@@ -100,18 +100,14 @@ entities matters more than the ratio (e.g. ambiguous names, domain terms).
 
 ## 3. Related notes
 
-- **Decompression is instance-scoped.** `Compressor.decompress` reverses a
-  compression only when called on the *same instance* that produced it, using
-  the dictionaries of the last run. The standalone CLI `decompress` builds a
-  fresh `Compressor` with empty dictionaries and is therefore a no-op (input
-  passes through unchanged). Making the round-trip work across processes
-  requires persisting the dictionaries (a planned sidecar feature).
-- **Pruned adverbs cannot be restored.** `originally` is dropped by the
-  pruning layer (`_pruned_tokens`, `compressor.py:349`) as redundant, so
-  decompression reproduces the original up to pruned adverbs. Measure adverbs
-  in questions ("How **far**…", "How **long**…") are exempted via
-  `_is_question_measure` (`compressor.py:493`) — dropping them would change
+- **Compression is one-way.** There is deliberately no decompression pass:
+  the output is a lossy summary meant for an LLM. The pseudo-Huffman code
+  uses plain capital literals, which can be ambiguous with real uppercase
+  words — acceptable for a compressed artifact, and a non-starter for a
+  reversible codec.
+- **Pruned adverbs cannot be recovered.** `originally` is dropped by the
+  pruning layer (`_pruned_tokens`, `compressor.py:309`) as redundant. Measure
+  adverbs in questions ("How **far**…", "How **long**…") are exempted via
+  `_is_question_measure` (`compressor.py:405`) — dropping them would change
   the question. Interrogative noun phrases (`How many apples …`) are likewise
   never encoded (`_target_chunks` keeps any chunk starting with `how`).
-- **Capital-literal codes are ambiguous** with real uppercase words; the
-  decompressor mitigates this by only matching isolated capital runs.

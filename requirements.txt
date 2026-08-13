@@ -1,6 +1,0 @@
-# Optional fallback for classic pip / conda users.
-# The canonical tool is uv — see pyproject.toml and uv.lock:
-#     uv sync
-# This file only installs the project itself; its dependencies are read
-# from pyproject.toml.
--e .
