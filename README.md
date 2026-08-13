@@ -280,6 +280,84 @@ uv run prompt-compressor compress [INPUT] [options]   # console-script alias
 
 ---
 
+## 3. Using the compressor as a library
+
+`baseline` is a normal installable Python package, so another project can import
+and call it directly — no CLI required.
+
+### Install
+
+Add the local checkout as a dependency of the target project:
+
+```bash
+uv add --editable /path/to/baseline        # uv
+pip install -e /path/to/baseline           # classic pip
+# optional: install the NLI domain extra as well
+uv add --editable "/path/to/baseline[domain]"
+```
+
+### Basic usage
+
+```python
+from baseline import Compressor
+
+c = Compressor()                          # No-NLI: spaCy only, no model download
+compressed = c.compress(
+    "Alice bought two apples and three pears from Costco, because she "
+    "needed them for the recipe."
+)
+print(compressed)
+# A bought 2 apples & 3 pears from B, ∵ she needed them for C.
+```
+
+`compress()` always returns a string. A single `Compressor` instance is
+reusable across many prompts and keeps its own dictionary + stats:
+
+```python
+for prompt in prompts:
+    out = c.compress(prompt)              # reuse the loaded spaCy model
+```
+
+### Options
+
+The constructor mirrors the CLI flags:
+
+- `keep_nouns` — extra lemmas for the arithmetic keep-allowlist (like
+  `--keep-nouns`); these never get encoded.
+- `domain_model`, `domain_hypothesis`, `domain_threshold` — enable the
+  zero-shot NLI layer (requires the `domain` extra; lazy-loaded on first use).
+- `model`, `nlp` — the spaCy model name, or a pre-loaded `nlp` object to
+  share one parse model across many instances.
+
+```python
+c = Compressor(
+    domain_model="typeform/distilbert-base-uncased-mnli",
+    domain_hypothesis="mathematics",
+)
+```
+
+### Statistics
+
+`compress()` returns the compressed string; call `report()` for a
+human-readable summary, or read the raw `_stats` dict:
+
+```python
+out = c.compress(text)
+print(c.report())          # tokens / chunks / ratio / domain-layer status
+print(c._stats["ratio"])   # compressed chars / original chars
+```
+
+### Performance notes
+
+- The spaCy model is loaded once per `Compressor`. Reuse one instance (or pass
+  a shared `nlp=`) for many calls to avoid re-loading.
+- The NLI model (if enabled) is imported and downloaded lazily on the first
+  relevant chunk, so the default install stays spaCy-only.
+- Compression is one-way — there is no decompression pass (see
+  [`LIMITATIONS.md`](LIMITATIONS.md)).
+
+---
+
 ## File layout
 
 | file          | role                                                        |
