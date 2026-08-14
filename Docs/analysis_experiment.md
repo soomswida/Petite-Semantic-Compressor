@@ -3,7 +3,7 @@
 - **Experiment:** 100-question high-school mathematics benchmark, both modes
   (`No NLI` and `With NLI`), compression ratio = compressed chars / original
   chars (lower is better).
-- **Data source:** `test_result.json` / `test_result.md` (2026-08-13).
+- **Data source:** the 2026-08-13 benchmark run (results in `report.md`).
 - **Question:** what do the cases with ratio ≈ 1.000 in *both* modes have in
   common, and what is the most probable root cause?
 
