@@ -32,7 +32,7 @@ allowlist pass nor the NLI layer is left with a single candidate to encode.
 
 ### Cluster A — content questions with zero "safe" chunks (q18, q66, q76, q82, q83)
 
-`_target_chunks` (`compressor.py:230`) only encodes a noun chunk that passes
+`_target_chunks` (`src/baseline/compressor.py:230`) only encodes a noun chunk that passes
 *all* of: number-free, non-pronoun, not an arithmetic keyword, not a
 quantity-family NER span. On these questions every chunk fails at least one:
 

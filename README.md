@@ -10,13 +10,13 @@ Known limitations and the With-NLI / No-NLI trade-off are documented in
 
 ## 1. How it compresses: the rule pipeline
 
-Every input goes through one spaCy parse (`compress()` in `compressor.py:95`),
+Every input goes through one spaCy parse (`compress()` in `src/baseline/compressor.py:95`),
 which yields tokens, POS tags, lemmas and a dependency tree. Then a fixed
 sequence of layers is applied:
 
 ```
 text
- └─ spaCy parse (en_core_web_sm)                  compressor.py
+ └─ spaCy parse (en_core_web_sm)                  src/baseline/compressor.py
      ├─ 1. Logical layer    number words → digits, conjunctions → symbols
 ├─ 2. Target selection  choose which NOUN CHUNKS to encode: kept
       │                      verbatim when numeric/arithmetic, or judged
@@ -28,15 +28,15 @@ text
      └─ 5. Noun layer       pseudo-Huffman: encoded noun chunks → A, B, ..., AB
 ```
 
-### Layer 1 — Logical symbols  (`_logical_replacements`, `compressor.py:123`)
+### Layer 1 — Logical symbols  (`_logical_replacements`, `src/baseline/compressor.py:123`)
 
 Encodes small, mechanical words into compact symbols so the model still reads
 them fluently.
 
 - **Number words → digits.** A run of number words ("two hundred and three")
   becomes a digit string (`"203"`). Ordinals keep their suffix: `first` → `1st`
-  (table and parser in `logical.py`, `number_run_value` at `logical.py:163`).
-- **Connectors / operators → symbols**, via `LOGICAL_MAP` (`logical.py:86`):
+  (table and parser in `src/baseline/logical.py`, `number_run_value` at `src/baseline/logical.py:163`).
+- **Connectors / operators → symbols**, via `LOGICAL_MAP` (`src/baseline/logical.py:86`):
 
   | word       | symbol |
   |------------|--------|
@@ -53,10 +53,10 @@ them fluently.
 
 - Operators (`plus`, `minus`, `times`, `equals`) are **only rewritten when next
   to a number**, so "times of our lives" is not mangled into "x of our lives"
-  (guard: `OPERATORS` in `logical.py:101`, checked in `compressor.py:165`).
-- Proper nouns are never rewritten here (`compressor.py:164`).
+  (guard: `OPERATORS` in `src/baseline/logical.py:101`, checked in `src/baseline/compressor.py:165`).
+- Proper nouns are never rewritten here (`src/baseline/compressor.py:164`).
 
-### Layer 2 — Target selection  (`_target_chunks`, `compressor.py`)
+### Layer 2 — Target selection  (`_target_chunks`, `src/baseline/compressor.py`)
 
 Decides which **noun chunks** the final layer will encode. A chunk is kept
 verbatim when it:
@@ -66,7 +66,7 @@ verbatim when it:
   `TIME`, `DATE`, `CARDINAL`, `ORDINAL` — protects measurement units inside
   phrases like `60 miles per hour`),
 - contains an **arithmetic keyword** (the deterministic allowlist
-  `ARITHMETIC_KEYWORDS` in `logical.py`, grouped by money / quantity /
+  `ARITHMETIC_KEYWORDS` in `src/baseline/logical.py`, grouped by money / quantity /
   geometry and extended with `--keep-nouns`),
 - is a spaCy misparse such as `back` in "back to school", or
 - the **domain layer** (Layer 3) judges its head noun domain-relevant.
@@ -77,7 +77,7 @@ tokens fall back to 1-token chunks. Encoding **whole chunks** rather than
 individual tokens is what keeps phrases like "back to school sale" intact
 instead of shredding them into `E to A F`.
 
-### Layer 3 — Domain relevance  (`_chunk_relevant` / `_marked_chunk_window`, `compressor.py`, `domain.py`)
+### Layer 3 — Domain relevance  (`_chunk_relevant` / `_marked_chunk_window`, `src/baseline/compressor.py`, `src/baseline/domain.py`)
 
 An **optional** zero-shot layer that distinguishes domain-relevant chunks (e.g.
 `function`, `matrix` — preserve!) from generic ones (e.g. `basket` —
@@ -109,27 +109,27 @@ dataset needed — the pretrained weights and attention do the work.
 - Alternative checkpoints: `facebook/bart-large-mnli` (most robust, ~1.6GB),
   `MoritzLaurer/deberta-v3-base-zeroshot-v2`.
 
-### Layer 4 — Pruning  (`_pruned_tokens`, `compressor.py`)
+### Layer 4 — Pruning  (`_pruned_tokens`, `src/baseline/compressor.py`)
 
 Grammar-aware dependency-tree filtering of the "obvious redundancy" kind:
 
 - **Adverbs are dropped** — except negations (`not`, `never`, ...), which are
-  kept for semantic safety (`NEGATION_ADVERBS`, `logical.py:104`), and
+  kept for semantic safety (`NEGATION_ADVERBS`, `src/baseline/logical.py:104`), and
   question-measure adverbs (`How far …?`) which are always preserved.
 - Adjectives modifying an encoded chunk are dropped for clarity; an encoded
   chunk collapses to a single symbol anyway.
 
-### Layer 5 — Pseudo-Huffman encoding  (`_build_noun_map`, `compressor.py`)
+### Layer 5 — Pseudo-Huffman encoding  (`_build_noun_map`, `src/baseline/compressor.py`)
 
 The surviving chunks (proper-noun chunks plus chunks the domain layer or
 allowlist left encodable) are mapped onto the shortest available capital
 literal. It mimics Huffman coding: the **most frequent** chunk key gets the
-shortest symbol — `A`, then `B`, ..., `Z`, then `AA`, `AB`, ... (`build_pseudo_huffman`, `encoding.py:25`).
+shortest symbol — `A`, then `B`, ..., `Z`, then `AA`, `AB`, ... (`build_pseudo_huffman`, `src/baseline/encoding.py:25`).
 Keys are the chunk's joined lemmas, so two occurrences of the same entity
 ("an instrument" twice) share one symbol. The mapping is kept on the
 instance for statistics and reuse.
 
-### Reconstruction  (`_reconstruct`, `compressor.py`)
+### Reconstruction  (`_reconstruct`, `src/baseline/compressor.py`)
 
 Re-emits the text: encoded chunks collapse to their symbol, dropped tokens
 vanish, logical tokens become symbols, everything else is copied verbatim
@@ -373,15 +373,15 @@ uv run python examples/word_problem.py   # end-to-end smoke check
 
 | file          | role                                                        |
 |---------------|-------------------------------------------------------------|
-| `compressor.py`| the pipeline: `Compressor`, all layers, (de)compression      |
-| `logical.py`   | number-word parsing, the logical-symbol tables, and the arithmetic keyword allowlist |
-| `encoding.py`  | pseudo-Huffman symbol generator                              |
-| `domain.py`    | zero-shot NLI noun-relevance layer (DistilBERT-MNLI cross-encoder) |
-| `cli.py`       | argparse front-end (`compress` subcommand)          |
-| `__main__.py`  | makes `python -m baseline` work                              |
+| `src/baseline/compressor.py`| the pipeline: `Compressor`, all layers, (de)compression      |
+| `src/baseline/logical.py`   | number-word parsing, the logical-symbol tables, and the arithmetic keyword allowlist |
+| `src/baseline/encoding.py`  | pseudo-Huffman symbol generator                              |
+| `src/baseline/domain.py`    | zero-shot NLI noun-relevance layer (DistilBERT-MNLI cross-encoder) |
+| `src/baseline/cli.py`       | argparse front-end (`compress` subcommand)          |
+| `src/baseline/__main__.py`  | makes `python -m baseline` work                              |
 | `examples/word_problem.py` | end-to-end smoke check that arithmetic keywords survive |
 | `tests/test_compressor.py` | pytest regression + API suite (both modes)            |
-| `benchmark/`      | 100-question dataset (`questions.py`) and evaluator (`evaluate.py`) |
+| `src/benchmark/`      | 100-question dataset (`questions.py`) and evaluator (`evaluate.py`) |
 | `pyproject.toml`| uv project metadata, dependencies, `prompt-compressor` script, ruff config |
 | `uv.lock`      | pinned, reproducible dependency lockfile (generated by uv)  |
 | `LIMITATIONS.md` | known limitations, the arithmetic-chunk trade-off, and the With-NLI / No-NLI comparison |

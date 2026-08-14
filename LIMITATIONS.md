@@ -40,10 +40,10 @@ The deterministic "safety net" that causes this is now two-part:
 
 | location | role |
 |---|---|
-| `compressor.py:228` | the "any token in `keep_nouns` → keep whole chunk" check inside `_target_chunks` |
-| `logical.py:91` | `ARITHMETIC_KEYWORDS` allowlist (contains `sale`) |
-| `compressor.py:42` | `NON_ENCODABLE_NOUNS = {"back"}` — spaCy mis-tags `back` as a noun in "back to school" |
-| `compressor.py:49, 255` | `QUANTITY_ENTITY_LABELS` + `_quantity_entity_tokens` — the NER-overlap safety net |
+| `src/baseline/compressor.py:228` | the "any token in `keep_nouns` → keep whole chunk" check inside `_target_chunks` |
+| `src/baseline/logical.py:91` | `ARITHMETIC_KEYWORDS` allowlist (contains `sale`) |
+| `src/baseline/compressor.py:42` | `NON_ENCODABLE_NOUNS = {"back"}` — spaCy mis-tags `back` as a noun in "back to school" |
+| `src/baseline/compressor.py:49, 255` | `QUANTITY_ENTITY_LABELS` + `_quantity_entity_tokens` — the NER-overlap safety net |
 
 ### The trade-off
 
@@ -106,8 +106,8 @@ entities matters more than the ratio (e.g. ambiguous names, domain terms).
   words — acceptable for a compressed artifact, and a non-starter for a
   reversible codec.
 - **Pruned adverbs cannot be recovered.** `originally` is dropped by the
-  pruning layer (`_pruned_tokens`, `compressor.py:309`) as redundant. Measure
+  pruning layer (`_pruned_tokens`, `src/baseline/compressor.py:309`) as redundant. Measure
   adverbs in questions ("How **far**…", "How **long**…") are exempted via
-  `_is_question_measure` (`compressor.py:405`) — dropping them would change
+  `_is_question_measure` (`src/baseline/compressor.py:405`) — dropping them would change
   the question. Interrogative noun phrases (`How many apples …`) are likewise
   never encoded (`_target_chunks` keeps any chunk starting with `how`).

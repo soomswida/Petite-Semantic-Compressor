@@ -140,12 +140,12 @@ the CARDINAL-NER rule protecting object nouns inside quantity phrases
 
 | file | role |
 |---|---|
-| `compressor.py` | pipeline, all layers, (de)compression |
-| `logical.py` | number parsing, logical symbols, `ARITHMETIC_KEYWORDS` allowlist |
-| `domain.py` | zero-shot NLI relevance layer |
-| `encoding.py` | pseudo-Huffman symbol generator |
-| `cli.py`, `__main__.py` | CLI front-end |
+| `src/baseline/compressor.py` | pipeline, all layers, (de)compression |
+| `src/baseline/logical.py` | number parsing, logical symbols, `ARITHMETIC_KEYWORDS` allowlist |
+| `src/baseline/domain.py` | zero-shot NLI relevance layer |
+| `src/baseline/encoding.py` | pseudo-Huffman symbol generator |
+| `src/baseline/cli.py`, `src/baseline/__main__.py` | CLI front-end |
 | `examples/word_problem.py` | regression suite (both modes) |
-| `benchmark/questions.py`, `benchmark/evaluate.py` | 100-question dataset + evaluator |
+| `src/benchmark/questions.py`, `src/benchmark/evaluate.py` | 100-question dataset + evaluator |
 | `test_result.md` / `test_result.json` | benchmark output |
 | `analysis_experiment.md`, `LIMITATIONS.md`, `log.md`, `README.md` | analysis, limitations, dev log, manual |

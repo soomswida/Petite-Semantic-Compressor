@@ -44,7 +44,7 @@ package = true
 packages = ["baseline", "benchmark"]
 
 [tool.setuptools.package-dir]
-baseline = "."
+"" = "src"
 
 [tool.ruff]
 line-length = 88

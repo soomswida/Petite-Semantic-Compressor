@@ -5,6 +5,27 @@ compressor. Reverse-chronological; each entry: problem → root cause → fix.
 
 ---
 
+## 2026-08-14 — `src/` layout migration
+
+**Problem.** The package lived at the repo root via the
+`[tool.setuptools.package-dir] baseline = "."` quirk — the repo root doubled
+as the `baseline` package, which is unconventional and risks accidental
+imports of top-level files.
+
+**Fix.** Moved the module files into `src/baseline/` (and the benchmark
+sub-package into `src/benchmark/`), switched the package-dir mapping to
+`"" = "src"`, reinstalled editable, and swept the docs' `file.py:line`
+references to the new paths. One config gotcha surfaced: a table header and
+its key must not share a line —
+`[tool.setuptools.package-dir] "" = "src"` is invalid TOML; it must be split
+into a header line and a key line.
+
+**Verification.** `pytest` 20/20, the 100-question benchmark is unchanged
+(No-NLI 0.7991 / With-NLI 0.8844), and `import baseline` resolves to
+`src/baseline/`.
+
+---
+
 ## 2026-08-13 — Python-convention pass: tests, lint, formatting
 
 **Goal.** Bring the project in line with standard Python-project conventions
@@ -22,7 +43,7 @@ before sharing the source.
   list-splat for children+head (RUF005), and narrowed a blind `except`.
   `E501` is ignored (the formatter owns line length; the benchmark dataset
   and markdown templates have intentionally long lines).
-- **Packaging** — added `keywords`/`classifiers`, and included `benchmark/`
+- **Packaging** — added `keywords`/`classifiers`, and included `src/benchmark/`
   in `packages` so it ships with the wheel.
 - **Robustness fix** — `examples/word_problem.py`'s `build_nli()` checked
   only the constructor, but the NLI layer imports `transformers` lazily, so
@@ -90,11 +111,11 @@ phrases leaked anyway: `60 miles per hour` → `60 miles per C` because `hour`
 was encoded while no `NUM` sat in its chunk.
 
 **Fix.** Two-part deterministic safety net:
-- **Expanded `ARITHMETIC_KEYWORDS`** (`logical.py`) grouped into money,
+- **Expanded `ARITHMETIC_KEYWORDS`** (`src/baseline/logical.py`) grouped into money,
   quantity/measurement, arithmetic relations, and geometric measures
   (shape labels like `rectangle` deliberately excluded — recoverable from
   context).
-- **NER overlap** (`_quantity_entity_tokens`, `compressor.py`): any chunk
+- **NER overlap** (`_quantity_entity_tokens`, `src/baseline/compressor.py`): any chunk
   overlapping a spaCy quantity-family entity (`MONEY/PERCENT/QUANTITY/TIME/
   DATE/CARDINAL/ORDINAL`) is kept, protecting `hour`/`miles`/`feet` inside
   tagged spans like `60 miles per hour`. spaCy already runs NER — zero cost.
@@ -121,7 +142,7 @@ layer dropped the adverb `far`. Exposed while adding the `car` regression.
 <measure> …?" questions. spaCy parses `How` as a child (`advmod`) of the
 adverb.
 
-**Fix.** `_is_question_measure` (`compressor.py`): an adverb with a `how`
+**Fix.** `_is_question_measure` (`src/baseline/compressor.py`): an adverb with a `how`
 child survives pruning. `How far does it travel?` now round-trips intact.
 
 A sibling bug surfaced in the same family: spaCy groups `How many apples`
@@ -170,7 +191,7 @@ destroying the problem. There was no threshold that kept the arithmetic words
 and encoded the entity labels.
 
 **Fix.** Introduce a deterministic keep-allowlist, `ARITHMETIC_KEYWORDS`
-(`discount`, `cost`, `price`, `sale`, `percent`, ...) in `logical.py`
+(`discount`, `cost`, `price`, `sale`, `percent`, ...) in `src/baseline/logical.py`
 (extensible via `--keep-nouns`). These lemmas are never judged by NLI and
 never encoded. The NLI is demoted to the *ambiguous remainder* of chunks,
 where it is reliable (e.g. `function`/`matrix` vs `basket`).
@@ -253,7 +274,7 @@ matrix while the apples sit in the basket."` made the *apples* score
 **Root cause.** The per-noun judgment was diluted by the rest of the sentence.
 
 **Fix.** Use a **context window** (radius 4) around the target noun instead of
-the full sentence (`_marked_window` in `compressor.py`). Separation improved
+the full sentence (`_marked_window` in `src/baseline/compressor.py`). Separation improved
 dramatically: `function` 0.58 / `matrix` 0.59 (kept), `apples` 0.40 /
 `basket` 0.48 (encoded).
 
