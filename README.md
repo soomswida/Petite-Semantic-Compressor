@@ -1,4 +1,4 @@
-# Prompt Compressor — baseline unit
+# Prompt Compressor 
 
 A multi-layer, grammar-aware **semantic compression** pipeline built on spaCy.
 It shortens a prompt while trying to keep it readable to both humans and LLMs.
